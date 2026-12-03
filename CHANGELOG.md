@@ -61,9 +61,9 @@ None. All changes are frontend-only. No API contract, routing, data model, Fireb
 - Code Review: PASS (iZinga Code Reviewer)
 - QA Gate 1: 812/812 PASS on feature/onboarding-ux-review-fixes
 - Lindani Masinga direct release authorization: 2026-12-03 ("Release now")
-- Dev build (Gate 2): pending — run on release/1.24.0
-- Prod build (Gate 2): pending — run on release/1.24.0
-- QA Gate 2 regression: pending — run on release/1.24.0
+- Dev build (Gate 2): CLEAN — pre-existing budget/CommonJS warnings only — 2026-12-03
+- Prod build (Gate 2): CLEAN — pre-existing budget/CommonJS/NG8107 warnings only — 2026-12-03
+- QA Gate 2 regression: 812/812 PASS on release/1.24.0 — 2026-12-03 (Release Manager)
 
 **Approved by:** Lindani Masinga — 2026-12-03
 
