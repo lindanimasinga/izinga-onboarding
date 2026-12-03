@@ -1,5 +1,74 @@
 # Changelog
 
+## [1.24.0] — 2026-12-03
+
+**Release type:** Feature (P2 — UX improvement batch)
+
+**Summary:** Applies 29 UX review findings across the verify, user-update, welcome, dashboard, pending-approvals, and user-management screens — improving accessibility, mobile input handling, dark-theme compatibility, and visual consistency; also removes the low-severity `onHeadingTap` triple-tap auto-fill hook from the public verify page (PV-7, security hardening).
+
+### Changes
+
+- [IMPROVED] PV-1: phone input upgraded with `type="tel"`, `inputmode="tel"`, and `autocomplete="tel"` for correct mobile keyboard and autofill behaviour on the verify screen.
+- [IMPROVED] PV-2: OTP input upgraded with `inputmode="numeric"` and `autocomplete="one-time-code"` for correct numeric keyboard and system autofill on all platforms.
+- [IMPROVED] PV-3: replaced `alert-warning` class with `iz-notice--review` on the OTP guidance banner for dark-theme compatibility.
+- [IMPROVED] PV-4: resend-OTP affordance replaced non-keyboard-reachable `div`+`link` with a focusable `button` element.
+- [IMPROVED] UU-1: `FixedBarService` acquire/release lifecycle added to `UserUpdateComponent` to prevent fixed-bar z-index conflicts during profile editing.
+- [IMPROVED] UU-2: merged 9 occurrences of duplicate `class` attributes (mt-2 field-error) into single declarations.
+- [IMPROVED] UU-3: payment option label renamed from "Cash" to "eWallet" to reflect actual payout mechanism accurately.
+- [IMPROVED] UU-4: first/last name fields moved above service-type select to match natural user expectation and reduce cognitive load.
+- [IMPROVED] UU-5/UU-7: `inputmode="numeric"` added to account-number field; `type="tel"` added to cellphone field for consistent mobile keyboard handling.
+- [IMPROVED] I-1/I-2: `WelcomeIndivisualsComponent` gains responsive card layout and `FixedBarService` acquire/release.
+- [IMPROVED] B-2: `WelcomeBusinessComponent` gains `FixedBarService` acquire/release to match individual welcome parity.
+- [IMPROVED] W-1: fallback navigation link added for drivers/individuals on the shop welcome screen when no store context is present.
+- [IMPROVED] D-1/D-2: `aria-hidden="true"` added to decorative emoji icons in the dashboard; availability toggle top margin reduced for tighter layout.
+- [IMPROVED] PA-2/PA-3: fade scroll indicator added to tab-overflow containers; green all-clear checkmark rendered on the criminal-checks tab when no outstanding checks are pending.
+- [IMPROVED] UM-1 through UM-8: user-management screen UX fixes — input alignment, label clarity, error state visibility, and scroll behaviour across the admin user-management flow.
+- [FIX] UM-3 (follow-up): residual `alert-danger` class on the map-tab error state replaced with `iz-notice` to close the last dark-theme inconsistency in the pending-approvals/user-management section.
+- [SECURITY] PV-7: removed the `onHeadingTap()` triple-tap handler from the public Registration heading on the verify page. The handler auto-filled credentials from `localStorage` — a low-severity debug hook left in production. Replaced with direct `loginMethod = 'sms'` assignment where the method assignment was actually needed. No change to user-visible behaviour.
+- [TEST] ONB-UX-02: Gate 1 unit tests added covering the PV-*, UU-*, and PA-* fix areas, bringing the suite to 812 specs.
+
+### Breaking changes
+
+None. All changes are frontend-only. No API contract, routing, data model, Firebase schema, JWT, or MCP tool changes.
+
+### Deployment sequence
+
+`izinga-onboarding` web deploy — standalone. No backend dependency.
+
+### Rollback steps
+
+1. Firebase Hosting: `firebase hosting:rollback --project ijudi-d19bd` (or select release v1.23.0 in the Firebase Hosting console history for target `onboarding-izinga`).
+2. Pure frontend deploy — no database migration, no API contract change. Rolling back to v1.23.0 is safe independently.
+
+### Smoke test plan
+
+1. Open `/indivisuals/verify` on a mobile device (or Chrome DevTools mobile emulation) — expected: phone input shows telephone keyboard; OTP input shows numeric keyboard; resend link is reachable via keyboard tab.
+2. Complete profile update on `/indivisuals/user` — expected: first/last name fields appear above service type; account-number field triggers numeric keyboard; payment option label reads "eWallet" not "Cash".
+3. Navigate to `/business` and `/indivisuals` welcome screens — expected: cards are responsive; fixed bar does not clip content; layout matches design spec.
+4. Log in as admin and open `/indivisuals/pending-approvals` criminal-checks tab with no outstanding checks — expected: all-clear checkmark is shown; tab content scrolls with a fade indicator on overflow.
+5. Open `/indivisuals/dashboard` — expected: availability toggle top margin is correct; emoji icons in screen-reader mode do not announce decorative characters.
+6. Run `npx ng test --watch=false --browsers=ChromeHeadless` — expected: 812/812 PASS.
+
+### Post-deployment monitoring
+
+- 15 min: Confirm `/indivisuals/verify` loads and OTP flow completes in production; dashboard renders without layout regression.
+- 1 hour: No increase in support queries about verify, profile, or admin screens.
+- 24 hours: Growth & Analytics to confirm no anomaly in driver onboarding completions or admin approval throughput.
+
+### Gate citations
+
+- Feature Brief: Issue #70, PO-approved; PR #71 merged to develop
+- Code Review: PASS (iZinga Code Reviewer)
+- QA Gate 1: 812/812 PASS on feature/onboarding-ux-review-fixes
+- Lindani Masinga direct release authorization: 2026-12-03 ("Release now")
+- Dev build (Gate 2): pending — run on release/1.24.0
+- Prod build (Gate 2): pending — run on release/1.24.0
+- QA Gate 2 regression: pending — run on release/1.24.0
+
+**Approved by:** Lindani Masinga — 2026-12-03
+
+---
+
 ## [1.23.0] — 2026-11-16
 
 **Release type:** Feature (P2 — new functionality)
