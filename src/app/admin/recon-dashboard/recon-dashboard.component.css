@@ -19,3 +19,72 @@
 .badge-status-completed  { background-color: var(--btn-green-color); color: white; }
 .badge-status-voided     { background-color: var(--btn-muted-color); color: white; }
 .badge-status-default    { background-color: var(--bkg-card-color); color: var(--text-color); border: 1px solid currentColor; }
+
+/* P0-1: CSV button — warning/destructive colour via design token */
+.btn-csv-warning {
+  background-color: var(--btn-red-color);
+  color: white;
+  border: 1px solid var(--btn-red-color);
+}
+.btn-csv-warning:hover:not(:disabled) {
+  filter: brightness(0.9);
+}
+.btn-csv-warning:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* P0-3: Persistent processing warning banner */
+.recon-processing-warning {
+  background-color: rgba(214, 98, 71, 0.08);
+  border-left: 4px solid var(--btn-red-color);
+  color: var(--text-color);
+  padding: 8px 12px;
+  font-size: 0.875rem;
+}
+
+/* P0-5: 44×44 px minimum touch target for Paid checkboxes */
+.paid-checkbox-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  cursor: pointer;
+}
+
+/* P1: R0.00 row muting */
+.payout-row-muted {
+  opacity: 0.45;
+}
+.payout-row-muted td a,
+.payout-row-muted td input {
+  pointer-events: none;
+}
+
+/* P1: "Name missing" badge */
+.badge-name-missing {
+  background-color: var(--btn-amber-color);
+  color: white;
+  font-size: 0.7rem;
+  padding: 2px 5px;
+  border-radius: 3px;
+  vertical-align: middle;
+}
+
+/* P2: Expand/collapse toggle — 44×44 touch target on the section header */
+.recon-section-header {
+  cursor: pointer;
+  user-select: none;
+}
+
+.recon-toggle-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 1.1rem;
+  font-weight: bold;
+}

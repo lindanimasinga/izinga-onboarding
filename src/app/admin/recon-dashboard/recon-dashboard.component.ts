@@ -59,6 +59,10 @@ export class ReconDashboardComponent implements OnInit {
   /** Pending CSV confirmation dialog state. */
   pendingCsvType: 'shop' | 'messenger' | 'ambassador' | 'referral' | null = null;
 
+  /** Pending Submit Results confirmation dialog state. */
+  pendingSubmitType: 'shop' | 'messenger' | 'ambassador' | 'referral' | null = null;
+  pendingSubmitPayouts: ReconPayout[] = [];
+
   constructor(private reconService: ReconPayoutService) {}
 
   ngOnInit(): void {
@@ -162,7 +166,8 @@ export class ReconDashboardComponent implements OnInit {
   }
 
   markAllPayments(payouts: ReconPayout[]): void {
-    payouts.forEach(p => p.paid = !p.paid);
+    // R0.00 rows are skipped — they must never be force-enabled
+    payouts.filter(p => !this.isZeroAmount(p)).forEach(p => p.paid = !p.paid);
   }
 
   // ---------------------------------------------------------------------------
@@ -188,6 +193,58 @@ export class ReconDashboardComponent implements OnInit {
       this.downloadReferralCsv();
     }
     this.pendingCsvType = null;
+  }
+
+  /** Returns the number of PENDING payouts for the current CSV confirmation. */
+  getPendingCsvCount(): number {
+    if (this.pendingCsvType === 'shop') {
+      return (this.shopGroupedPayouts['PENDING'] ?? []).length;
+    } else if (this.pendingCsvType === 'messenger') {
+      return (this.userGroupedPayouts['PENDING'] ?? []).length;
+    } else if (this.pendingCsvType === 'ambassador') {
+      return (this.ambassadorGroupedPayouts['PENDING'] ?? []).length;
+    } else if (this.pendingCsvType === 'referral') {
+      return (this.referralGroupedPayouts['PENDING'] ?? []).length;
+    }
+    return 0;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Submit Results confirmation gate
+  // ---------------------------------------------------------------------------
+
+  requestSubmitResults(type: 'shop' | 'messenger' | 'ambassador' | 'referral', payouts: ReconPayout[]): void {
+    this.pendingSubmitType = type;
+    this.pendingSubmitPayouts = payouts;
+  }
+
+  cancelSubmitResults(): void {
+    this.pendingSubmitType = null;
+    this.pendingSubmitPayouts = [];
+  }
+
+  confirmSubmitResults(): void {
+    const payouts = this.pendingSubmitPayouts;
+    const type = this.pendingSubmitType;
+    this.pendingSubmitType = null;
+    this.pendingSubmitPayouts = [];
+    if (type === 'shop') {
+      this.updateShopPayouts(payouts);
+    } else if (type === 'messenger') {
+      this.updateMessengerPayouts(payouts);
+    } else if (type === 'ambassador') {
+      this.updateAmbassadorPayouts(payouts);
+    } else if (type === 'referral') {
+      this.updateReferralPayouts(payouts);
+    }
+  }
+
+  get pendingSubmitPaidCount(): number {
+    return this.pendingSubmitPayouts.filter(p => p.paid).length;
+  }
+
+  get pendingSubmitUnpaidCount(): number {
+    return this.pendingSubmitPayouts.filter(p => !p.paid).length;
   }
 
   private downloadShopCsv(): void {
@@ -418,5 +475,45 @@ export class ReconDashboardComponent implements OnInit {
       VOIDED: 'badge badge-status-voided'
     };
     return map[stage] ?? 'badge badge-status-default';
+  }
+
+  /** Text-prefixed label so the distinction is not colour-only (WCAG 1.4.1). */
+  getStatusBadgeLabel(stage: string): string {
+    const labels: Record<string, string> = {
+      PENDING: '— PENDING',
+      PROCESSING: '> PROCESSING',
+      COMPLETED: '✓ COMPLETED',
+      VOIDED: '✗ VOIDED'
+    };
+    return labels[stage] ?? stage;
+  }
+
+  /** True when both total and commissionAmount are effectively zero. */
+  isZeroAmount(payout: ReconPayout): boolean {
+    return (payout.total ?? 0) === 0 && (payout.commissionAmount ?? 0) === 0;
+  }
+
+  /** True when toName is blank or matches a placeholder (e.g. "Customer"). */
+  isMissingName(payout: ReconPayout): boolean {
+    if (!payout.toName) { return true; }
+    const name = payout.toName.trim().toLowerCase();
+    return name === '' || name === 'customer';
+  }
+
+  /** True when value matches an SA mobile number pattern — indicating eWallet. */
+  isEwallet(value: string): boolean {
+    if (!value) { return false; }
+    const v = value.trim();
+    return /^0[678]\d{8}$/.test(v) || /^\+27[678]\d{8}$/.test(v);
+  }
+
+  /** Count of paid=true recipients with a non-zero amount (for live counter). */
+  checkedCount(payouts: ReconPayout[]): number {
+    return payouts.filter(p => p.paid && !this.isZeroAmount(p)).length;
+  }
+
+  /** Count of recipients with a non-zero amount (denominator for live counter). */
+  actionableCount(payouts: ReconPayout[]): number {
+    return payouts.filter(p => !this.isZeroAmount(p)).length;
   }
 }

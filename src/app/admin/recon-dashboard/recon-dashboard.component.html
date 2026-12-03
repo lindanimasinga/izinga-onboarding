@@ -36,20 +36,41 @@
              pendingCsvType === 'messenger' ? 'Messenger' :
              pendingCsvType === 'ambassador' ? 'Ambassador' : 'Referral Partner' }}
         </strong> CSV
-        will advance all <strong>PENDING</strong> payouts in this bundle to
+        will advance <strong>{{ getPendingCsvCount() }} PENDING</strong> payouts in this bundle to
         <strong>PROCESSING</strong>. This cannot be undone for this bundle cycle.
       </p>
       <div class="d-flex justify-content-end">
-        <button class="btn btn-outline-dark me-2" (click)="cancelCsvDownload()">Cancel</button>
+        <button class="btn btn-outline-dark mr-2" (click)="cancelCsvDownload()">Cancel</button>
         <button class="btn btn-dark" (click)="confirmCsvDownload()">Download &amp; Advance</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Submit Results confirm modal overlay -->
+  <div *ngIf="pendingSubmitType" class="recon-modal-backdrop">
+    <div class="card shadow p-4 recon-confirm-card">
+      <h5 class="fw-bold mb-2">Confirm Submit Results</h5>
+      <p class="text-muted mb-1">
+        <strong>{{ pendingSubmitPaidCount }}</strong> recipient(s) will advance to
+        <strong>COMPLETED</strong> (marked Paid).
+      </p>
+      <p class="text-muted mb-3">
+        <strong>{{ pendingSubmitUnpaidCount }}</strong> recipient(s) will revert to
+        <strong>PENDING</strong> (not marked Paid).
+      </p>
+      <div class="d-flex justify-content-end">
+        <button class="btn btn-outline-dark mr-2" (click)="cancelSubmitResults()">Cancel</button>
+        <button class="btn btn-dark" (click)="confirmSubmitResults()">Confirm</button>
       </div>
     </div>
   </div>
 
   <!-- Shop payouts section -->
   <div class="card mb-4">
-    <div class="card-header d-flex justify-content-between align-items-center"
-         style="cursor:pointer;" (click)="toggleShopSection()">
+    <div class="card-header d-flex justify-content-between align-items-center recon-section-header"
+         role="button"
+         [attr.aria-label]="shopSectionCollapsed ? 'Expand Shop Payouts section' : 'Collapse Shop Payouts section'"
+         (click)="toggleShopSection()">
       <div>
         <strong>Shop Payouts</strong>
         <span class="text-muted ms-2 small">
@@ -60,7 +81,7 @@
           </span>
         </span>
       </div>
-      <span>{{ shopSectionCollapsed ? '+' : '-' }}</span>
+      <span class="recon-toggle-icon" aria-hidden="true">{{ shopSectionCollapsed ? '+' : '−' }}</span>
     </div>
 
     <div *ngIf="!shopSectionCollapsed" class="card-body p-0">
@@ -72,30 +93,39 @@
       <div *ngFor="let group of shopGroupedPayouts | keyvalue" class="border-top">
         <div class="d-flex justify-content-between align-items-center p-3">
           <div>
-            <span [class]="getStatusBadgeClass(group.key)">{{ group.key }}</span>
+            <span [class]="getStatusBadgeClass(group.key)">{{ getStatusBadgeLabel(group.key) }}</span>
             <span class="ms-2 text-muted small">
               {{ payoutTotal(group.value) | currency:'R' }} &bull; {{ group.value.length }} payouts
             </span>
           </div>
-          <div>
+          <div class="d-flex align-items-center">
+            <span *ngIf="group.key === 'PROCESSING'" class="text-muted small mr-2">
+              {{ checkedCount(group.value) }} of {{ actionableCount(group.value) }} marked Paid
+            </span>
             <button *ngIf="group.key === 'PENDING'"
-              class="btn btn-outline-dark btn-sm"
+              class="btn btn-sm btn-csv-warning"
               [disabled]="shopCsvInProgress"
               (click)="requestCsvDownload('shop')">
-              {{ shopCsvInProgress ? 'Downloading...' : 'Download CSV' }}
+              {{ shopCsvInProgress ? 'Downloading...' : 'Download CSV &amp; Advance to Processing' }}
             </button>
             <button *ngIf="group.key === 'PROCESSING'"
-              class="btn btn-outline-dark btn-sm me-2"
+              class="btn btn-outline-dark btn-sm mr-2"
               (click)="markAllPayments(group.value)">
               Mark All Paid
             </button>
             <button *ngIf="group.key === 'PROCESSING'"
               class="btn btn-dark btn-sm"
               [disabled]="shopSubmitInProgress"
-              (click)="updateShopPayouts(group.value)">
+              (click)="requestSubmitResults('shop', group.value)">
               {{ shopSubmitInProgress ? 'Submitting...' : 'Submit Results' }}
             </button>
           </div>
+        </div>
+
+        <!-- Processing warning -->
+        <div *ngIf="group.key === 'PROCESSING'" class="recon-processing-warning">
+          <strong>Warning:</strong>
+          Any recipient left unchecked will revert to PENDING and will not be paid in this cycle.
         </div>
 
         <div class="table-responsive">
@@ -109,19 +139,27 @@
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let payout of group.value">
+              <tr *ngFor="let payout of group.value" [class.payout-row-muted]="isZeroAmount(payout)">
                 <td>
                   <a [routerLink]="['/admin/recon/payout']"
                      [queryParams]="{bundle: payout.bundleId, payout: payout.id}">
                     {{ payout.toName }}
                   </a>
-                  <div class="text-muted small">{{ payout.toBankName }} &bull; {{ payout.toAccountNumber }}</div>
+                  <span *ngIf="isMissingName(payout)" class="badge badge-name-missing ml-1">Name missing</span>
+                  <div class="text-muted small">
+                    {{ payout.toBankName }} &bull;
+                    {{ isEwallet(payout.toAccountNumber) ? 'eWallet' : 'Account no.' }}
+                    {{ payout.toAccountNumber }}
+                  </div>
                 </td>
                 <td>{{ payout.total | currency:'R' }}</td>
                 <td *ngIf="group.key === 'COMPLETED'">{{ payout.modifiedDate | date:'d MMM y' }}</td>
                 <td *ngIf="group.key === 'PROCESSING'">
-                  <input type="checkbox" [checked]="payout.paid"
-                    (change)="payout.paid = !payout.paid">
+                  <label class="paid-checkbox-label">
+                    <input type="checkbox" [checked]="payout.paid"
+                      [disabled]="isZeroAmount(payout)"
+                      (change)="payout.paid = !payout.paid">
+                  </label>
                 </td>
               </tr>
             </tbody>
@@ -138,8 +176,10 @@
 
   <!-- Messenger payouts section -->
   <div class="card mb-4">
-    <div class="card-header d-flex justify-content-between align-items-center"
-         style="cursor:pointer;" (click)="toggleUserSection()">
+    <div class="card-header d-flex justify-content-between align-items-center recon-section-header"
+         role="button"
+         [attr.aria-label]="userSectionCollapsed ? 'Expand Messenger Payouts section' : 'Collapse Messenger Payouts section'"
+         (click)="toggleUserSection()">
       <div>
         <strong>Messenger / Driver Payouts</strong>
         <span class="text-muted ms-2 small">
@@ -150,7 +190,7 @@
           </span>
         </span>
       </div>
-      <span>{{ userSectionCollapsed ? '+' : '-' }}</span>
+      <span class="recon-toggle-icon" aria-hidden="true">{{ userSectionCollapsed ? '+' : '−' }}</span>
     </div>
 
     <div *ngIf="!userSectionCollapsed" class="card-body p-0">
@@ -162,30 +202,39 @@
       <div *ngFor="let group of userGroupedPayouts | keyvalue" class="border-top">
         <div class="d-flex justify-content-between align-items-center p-3">
           <div>
-            <span [class]="getStatusBadgeClass(group.key)">{{ group.key }}</span>
+            <span [class]="getStatusBadgeClass(group.key)">{{ getStatusBadgeLabel(group.key) }}</span>
             <span class="ms-2 text-muted small">
               {{ payoutTotal(group.value) | currency:'R' }} &bull; {{ group.value.length }} payouts
             </span>
           </div>
-          <div>
+          <div class="d-flex align-items-center">
+            <span *ngIf="group.key === 'PROCESSING'" class="text-muted small mr-2">
+              {{ checkedCount(group.value) }} of {{ actionableCount(group.value) }} marked Paid
+            </span>
             <button *ngIf="group.key === 'PENDING'"
-              class="btn btn-outline-dark btn-sm"
+              class="btn btn-sm btn-csv-warning"
               [disabled]="messengerCsvInProgress"
               (click)="requestCsvDownload('messenger')">
-              {{ messengerCsvInProgress ? 'Downloading...' : 'Download CSV' }}
+              {{ messengerCsvInProgress ? 'Downloading...' : 'Download CSV &amp; Advance to Processing' }}
             </button>
             <button *ngIf="group.key === 'PROCESSING'"
-              class="btn btn-outline-dark btn-sm me-2"
+              class="btn btn-outline-dark btn-sm mr-2"
               (click)="markAllPayments(group.value)">
               Mark All Paid
             </button>
             <button *ngIf="group.key === 'PROCESSING'"
               class="btn btn-dark btn-sm"
               [disabled]="messengerSubmitInProgress"
-              (click)="updateMessengerPayouts(group.value)">
+              (click)="requestSubmitResults('messenger', group.value)">
               {{ messengerSubmitInProgress ? 'Submitting...' : 'Submit Results' }}
             </button>
           </div>
+        </div>
+
+        <!-- Processing warning -->
+        <div *ngIf="group.key === 'PROCESSING'" class="recon-processing-warning">
+          <strong>Warning:</strong>
+          Any recipient left unchecked will revert to PENDING and will not be paid in this cycle.
         </div>
 
         <div class="table-responsive">
@@ -199,19 +248,27 @@
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let payout of group.value">
+              <tr *ngFor="let payout of group.value" [class.payout-row-muted]="isZeroAmount(payout)">
                 <td>
                   <a [routerLink]="['/admin/recon/payout']"
                      [queryParams]="{bundle: payout.bundleId, payout: payout.id}">
                     {{ payout.toName }}
                   </a>
-                  <div class="text-muted small">{{ payout.toBankName }} &bull; {{ payout.toAccountNumber }}</div>
+                  <span *ngIf="isMissingName(payout)" class="badge badge-name-missing ml-1">Name missing</span>
+                  <div class="text-muted small">
+                    {{ payout.toBankName }} &bull;
+                    {{ isEwallet(payout.toAccountNumber) ? 'eWallet' : 'Account no.' }}
+                    {{ payout.toAccountNumber }}
+                  </div>
                 </td>
                 <td>{{ payout.total | currency:'R' }}</td>
                 <td *ngIf="group.key === 'COMPLETED'">{{ payout.modifiedDate | date:'d MMM y' }}</td>
                 <td *ngIf="group.key === 'PROCESSING'">
-                  <input type="checkbox" [checked]="payout.paid"
-                    (change)="payout.paid = !payout.paid">
+                  <label class="paid-checkbox-label">
+                    <input type="checkbox" [checked]="payout.paid"
+                      [disabled]="isZeroAmount(payout)"
+                      (change)="payout.paid = !payout.paid">
+                  </label>
                 </td>
               </tr>
             </tbody>
@@ -228,8 +285,10 @@
 
   <!-- Ambassador payouts section -->
   <div class="card mb-4">
-    <div class="card-header d-flex justify-content-between align-items-center"
-         style="cursor:pointer;" (click)="toggleAmbassadorSection()">
+    <div class="card-header d-flex justify-content-between align-items-center recon-section-header"
+         role="button"
+         [attr.aria-label]="ambassadorSectionCollapsed ? 'Expand Ambassador Payouts section' : 'Collapse Ambassador Payouts section'"
+         (click)="toggleAmbassadorSection()">
       <div>
         <strong>Ambassador Payouts</strong>
         <span class="text-muted ms-2 small">
@@ -237,7 +296,7 @@
           {{ getTotalPayouts(ambassadorGroupedPayouts) }} payouts
         </span>
       </div>
-      <span>{{ ambassadorSectionCollapsed ? '+' : '-' }}</span>
+      <span class="recon-toggle-icon" aria-hidden="true">{{ ambassadorSectionCollapsed ? '+' : '−' }}</span>
     </div>
 
     <div *ngIf="!ambassadorSectionCollapsed" class="card-body p-0">
@@ -249,30 +308,39 @@
       <div *ngFor="let group of ambassadorGroupedPayouts | keyvalue" class="border-top">
         <div class="d-flex justify-content-between align-items-center p-3">
           <div>
-            <span [class]="getStatusBadgeClass(group.key)">{{ group.key }}</span>
+            <span [class]="getStatusBadgeClass(group.key)">{{ getStatusBadgeLabel(group.key) }}</span>
             <span class="ms-2 text-muted small">
               {{ commissionTotal(group.value) | currency:'R' }} &bull; {{ group.value.length }} payouts
             </span>
           </div>
-          <div>
+          <div class="d-flex align-items-center">
+            <span *ngIf="group.key === 'PROCESSING'" class="text-muted small mr-2">
+              {{ checkedCount(group.value) }} of {{ actionableCount(group.value) }} marked Paid
+            </span>
             <button *ngIf="group.key === 'PENDING'"
-              class="btn btn-outline-dark btn-sm"
+              class="btn btn-sm btn-csv-warning"
               [disabled]="ambassadorCsvInProgress"
               (click)="requestCsvDownload('ambassador')">
-              {{ ambassadorCsvInProgress ? 'Downloading...' : 'Download CSV' }}
+              {{ ambassadorCsvInProgress ? 'Downloading...' : 'Download CSV &amp; Advance to Processing' }}
             </button>
             <button *ngIf="group.key === 'PROCESSING'"
-              class="btn btn-outline-dark btn-sm me-2"
+              class="btn btn-outline-dark btn-sm mr-2"
               (click)="markAllPayments(group.value)">
               Mark All Paid
             </button>
             <button *ngIf="group.key === 'PROCESSING'"
               class="btn btn-dark btn-sm"
               [disabled]="ambassadorSubmitInProgress"
-              (click)="updateAmbassadorPayouts(group.value)">
+              (click)="requestSubmitResults('ambassador', group.value)">
               {{ ambassadorSubmitInProgress ? 'Submitting...' : 'Submit Results' }}
             </button>
           </div>
+        </div>
+
+        <!-- Processing warning -->
+        <div *ngIf="group.key === 'PROCESSING'" class="recon-processing-warning">
+          <strong>Warning:</strong>
+          Any recipient left unchecked will revert to PENDING and will not be paid in this cycle.
         </div>
 
         <div class="table-responsive">
@@ -287,21 +355,29 @@
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let payout of group.value">
+              <tr *ngFor="let payout of group.value" [class.payout-row-muted]="isZeroAmount(payout)">
                 <td>
                   <a [routerLink]="['/admin/recon/payout']"
                      [queryParams]="{bundle: payout.bundleId, payout: payout.id}">
                     {{ payout.toName }}
                   </a>
-                  <div class="text-muted small">{{ payout.toBankName }} &bull; {{ payout.toAccountNumber }}</div>
+                  <span *ngIf="isMissingName(payout)" class="badge badge-name-missing ml-1">Name missing</span>
+                  <div class="text-muted small">
+                    {{ payout.toBankName }} &bull;
+                    {{ isEwallet(payout.toAccountNumber) ? 'eWallet' : 'Account no.' }}
+                    {{ payout.toAccountNumber }}
+                  </div>
                   <div *ngIf="payout.triggerDriverId" class="text-muted small">Driver: {{ payout.triggerDriverId }}</div>
                 </td>
                 <td>{{ payout.commissionAmount | currency:'R' }}</td>
-                <td><span [class]="getStatusBadgeClass(payout.payoutStage)">{{ payout.payoutStage }}</span></td>
+                <td><span [class]="getStatusBadgeClass(payout.payoutStage)">{{ getStatusBadgeLabel(payout.payoutStage) }}</span></td>
                 <td>{{ payout.date | date:'d MMM y' }}</td>
                 <td *ngIf="group.key === 'PROCESSING'">
-                  <input type="checkbox" [checked]="payout.paid"
-                    (change)="payout.paid = !payout.paid">
+                  <label class="paid-checkbox-label">
+                    <input type="checkbox" [checked]="payout.paid"
+                      [disabled]="isZeroAmount(payout)"
+                      (change)="payout.paid = !payout.paid">
+                  </label>
                 </td>
               </tr>
             </tbody>
@@ -318,8 +394,10 @@
 
   <!-- Referral Partner payouts section -->
   <div class="card mb-4">
-    <div class="card-header d-flex justify-content-between align-items-center"
-         style="cursor:pointer;" (click)="toggleReferralSection()">
+    <div class="card-header d-flex justify-content-between align-items-center recon-section-header"
+         role="button"
+         [attr.aria-label]="referralSectionCollapsed ? 'Expand Referral Partner Payouts section' : 'Collapse Referral Partner Payouts section'"
+         (click)="toggleReferralSection()">
       <div>
         <strong>Referral Partner Payouts</strong>
         <span class="text-muted ms-2 small">
@@ -327,7 +405,7 @@
           {{ getTotalPayouts(referralGroupedPayouts) }} payouts
         </span>
       </div>
-      <span>{{ referralSectionCollapsed ? '+' : '-' }}</span>
+      <span class="recon-toggle-icon" aria-hidden="true">{{ referralSectionCollapsed ? '+' : '−' }}</span>
     </div>
 
     <div *ngIf="!referralSectionCollapsed" class="card-body p-0">
@@ -339,30 +417,39 @@
       <div *ngFor="let group of referralGroupedPayouts | keyvalue" class="border-top">
         <div class="d-flex justify-content-between align-items-center p-3">
           <div>
-            <span [class]="getStatusBadgeClass(group.key)">{{ group.key }}</span>
+            <span [class]="getStatusBadgeClass(group.key)">{{ getStatusBadgeLabel(group.key) }}</span>
             <span class="ms-2 text-muted small">
               {{ commissionTotal(group.value) | currency:'R' }} &bull; {{ group.value.length }} payouts
             </span>
           </div>
-          <div>
+          <div class="d-flex align-items-center">
+            <span *ngIf="group.key === 'PROCESSING'" class="text-muted small mr-2">
+              {{ checkedCount(group.value) }} of {{ actionableCount(group.value) }} marked Paid
+            </span>
             <button *ngIf="group.key === 'PENDING'"
-              class="btn btn-outline-dark btn-sm"
+              class="btn btn-sm btn-csv-warning"
               [disabled]="referralCsvInProgress"
               (click)="requestCsvDownload('referral')">
-              {{ referralCsvInProgress ? 'Downloading...' : 'Download CSV' }}
+              {{ referralCsvInProgress ? 'Downloading...' : 'Download CSV &amp; Advance to Processing' }}
             </button>
             <button *ngIf="group.key === 'PROCESSING'"
-              class="btn btn-outline-dark btn-sm me-2"
+              class="btn btn-outline-dark btn-sm mr-2"
               (click)="markAllPayments(group.value)">
               Mark All Paid
             </button>
             <button *ngIf="group.key === 'PROCESSING'"
               class="btn btn-dark btn-sm"
               [disabled]="referralSubmitInProgress"
-              (click)="updateReferralPayouts(group.value)">
+              (click)="requestSubmitResults('referral', group.value)">
               {{ referralSubmitInProgress ? 'Submitting...' : 'Submit Results' }}
             </button>
           </div>
+        </div>
+
+        <!-- Processing warning -->
+        <div *ngIf="group.key === 'PROCESSING'" class="recon-processing-warning">
+          <strong>Warning:</strong>
+          Any recipient left unchecked will revert to PENDING and will not be paid in this cycle.
         </div>
 
         <div class="table-responsive">
@@ -377,21 +464,29 @@
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let payout of group.value">
+              <tr *ngFor="let payout of group.value" [class.payout-row-muted]="isZeroAmount(payout)">
                 <td>
                   <a [routerLink]="['/admin/recon/payout']"
                      [queryParams]="{bundle: payout.bundleId, payout: payout.id}">
                     {{ payout.toName }}
                   </a>
-                  <div class="text-muted small">{{ payout.toBankName }} &bull; {{ payout.toAccountNumber }}</div>
+                  <span *ngIf="isMissingName(payout)" class="badge badge-name-missing ml-1">Name missing</span>
+                  <div class="text-muted small">
+                    {{ payout.toBankName }} &bull;
+                    {{ isEwallet(payout.toAccountNumber) ? 'eWallet' : 'Account no.' }}
+                    {{ payout.toAccountNumber }}
+                  </div>
                   <div *ngIf="payout.triggerReferenceId" class="text-muted small">Ref: {{ payout.triggerReferenceId }}</div>
                 </td>
                 <td>{{ payout.commissionAmount | currency:'R' }}</td>
-                <td><span [class]="getStatusBadgeClass(payout.payoutStage)">{{ payout.payoutStage }}</span></td>
+                <td><span [class]="getStatusBadgeClass(payout.payoutStage)">{{ getStatusBadgeLabel(payout.payoutStage) }}</span></td>
                 <td>{{ payout.date | date:'d MMM y' }}</td>
                 <td *ngIf="group.key === 'PROCESSING'">
-                  <input type="checkbox" [checked]="payout.paid"
-                    (change)="payout.paid = !payout.paid">
+                  <label class="paid-checkbox-label">
+                    <input type="checkbox" [checked]="payout.paid"
+                      [disabled]="isZeroAmount(payout)"
+                      (change)="payout.paid = !payout.paid">
+                  </label>
                 </td>
               </tr>
             </tbody>
