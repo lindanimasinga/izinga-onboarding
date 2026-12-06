@@ -346,32 +346,41 @@ export class IzingaOrderManagementService {
           }))
   }
 
+  // BREACH-2026-002 / ijudi-api v1.19.0 (prod 2026-12-04): PATCH /user/:id,
+  // DELETE /user/:id, and GET /user/pending-approvals are now ADMIN/auth-gated
+  // in Spring Security.  All three callers must supply a Firebase JWT Bearer token.
+  // Pattern follows ADR-018 — identical to updateStore() / createStore() above.
   updateCustomer(userProfile: UserProfile) : Observable<UserProfile> {
-    return this.http
-        .patch<UserProfile>(`${environment.izingaUrl}/user/${userProfile.id}`, userProfile, {headers: this.headers})
-        .pipe(
-          catchError((error: HttpErrorResponse) => {
-            return throwError(error)
-          }))
+    return this.firebaseService.getFirebaseIdToken().pipe(
+      switchMap(token => {
+        const headers = new HttpHeaders({ ...this.headers, 'Authorization': `Bearer ${token}` });
+        return this.http.patch<UserProfile>(`${environment.izingaUrl}/user/${userProfile.id}`, userProfile, { headers });
+      }),
+      catchError((error: HttpErrorResponse) => throwError(error))
+    );
   }
 
   deleteUser(userId: string): Observable<any> {
-    return this.http
-        .delete<any>(`${environment.izingaUrl}/user/${userId}`, {headers: this.headers})
-        .pipe(
-          catchError((error: HttpErrorResponse) => {
-            return throwError(error)
-          }))
+    return this.firebaseService.getFirebaseIdToken().pipe(
+      switchMap(token => {
+        const headers = new HttpHeaders({ ...this.headers, 'Authorization': `Bearer ${token}` });
+        return this.http.delete<any>(`${environment.izingaUrl}/user/${userId}`, { headers });
+      }),
+      catchError((error: HttpErrorResponse) => throwError(error))
+    );
   }
 
   getPendingApprovals(): Observable<UserProfile[]> {
-    return this.http
-        .get<UserProfile[]>(`${environment.izingaUrl}/user/pending-approvals`, {headers: this.headers})
-        .pipe(
-          catchError((error: HttpErrorResponse) => {
-            console.error('Error fetching pending approvals:', error);
-            return throwError(error);
-          }))
+    return this.firebaseService.getFirebaseIdToken().pipe(
+      switchMap(token => {
+        const headers = new HttpHeaders({ ...this.headers, 'Authorization': `Bearer ${token}` });
+        return this.http.get<UserProfile[]>(`${environment.izingaUrl}/user/pending-approvals`, { headers });
+      }),
+      catchError((error: HttpErrorResponse) => {
+        console.error('Error fetching pending approvals:', error);
+        return throwError(error);
+      })
+    );
   }
 
   linkCard(userProfile: UserProfile, cardId: string) : Observable<UserCardLink> {
