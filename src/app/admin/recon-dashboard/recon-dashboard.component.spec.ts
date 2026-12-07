@@ -547,5 +547,366 @@ describe('ReconDashboardComponent — Ambassador and Referral Partner action sec
       component.markAllPayments(payouts);
       expect(payouts[0].paid).toBeFalse();
     });
+
+    it('skips R0.00 rows — does not toggle their paid flag', () => {
+      const zeroPayout = makeReconPayout({ paid: false, total: 0, commissionAmount: 0 });
+      const normalPayout = makeReconPayout({ id: 'p2', paid: false, total: 100 });
+      component.markAllPayments([zeroPayout, normalPayout]);
+      expect(zeroPayout.paid).toBeFalse();
+      expect(normalPayout.paid).toBeTrue();
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Suite 3: UI-001 — Submit Results modal guard + UX helper methods
+// ---------------------------------------------------------------------------
+
+describe('ReconDashboardComponent — UI-001 Submit Results modal guard', () => {
+  let component: ReconDashboardComponent;
+  let fixture: ComponentFixture<ReconDashboardComponent>;
+  let reconServiceSpy: jasmine.SpyObj<ReconPayoutService>;
+
+  beforeEach(async () => {
+    reconServiceSpy = jasmine.createSpyObj('ReconPayoutService', [
+      'getPayoutBundles',
+      'getAmbassadorPayoutBundle',
+      'getReferralPartnerPayoutBundle',
+      'triggerShopCsvDownload',
+      'triggerMessengerCsvDownload',
+      'triggerAmbassadorCsvDownload',
+      'triggerReferralPartnerCsvDownload',
+      'patchShopPayoutBundle',
+      'patchMessengerPayoutBundle',
+      'patchAmbassadorPayoutBundle',
+      'patchReferralPartnerPayoutBundle'
+    ]);
+
+    reconServiceSpy.getPayoutBundles.and.returnValue(of([]));
+    reconServiceSpy.getAmbassadorPayoutBundle.and.returnValue(of(makeBundle([])));
+    reconServiceSpy.getReferralPartnerPayoutBundle.and.returnValue(of(makeBundle([], { type: 'REFERRAL_PARTNER' })));
+
+    await TestBed.configureTestingModule({
+      declarations: [ReconDashboardComponent],
+      imports: [RouterTestingModule],
+      providers: [{ provide: ReconPayoutService, useValue: reconServiceSpy }]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(ReconDashboardComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  describe('requestSubmitResults()', () => {
+    it('sets pendingSubmitType and pendingSubmitPayouts without calling the service', () => {
+      const payouts = [makeReconPayout()];
+      component.requestSubmitResults('shop', payouts);
+      expect(component.pendingSubmitType).toBe('shop');
+      expect(component.pendingSubmitPayouts).toBe(payouts);
+      expect(reconServiceSpy.patchShopPayoutBundle).not.toHaveBeenCalled();
+    });
+
+    it('sets pendingSubmitType for messenger', () => {
+      component.requestSubmitResults('messenger', []);
+      expect(component.pendingSubmitType).toBe('messenger');
+    });
+
+    it('sets pendingSubmitType for ambassador', () => {
+      component.requestSubmitResults('ambassador', []);
+      expect(component.pendingSubmitType).toBe('ambassador');
+    });
+
+    it('sets pendingSubmitType for referral', () => {
+      component.requestSubmitResults('referral', []);
+      expect(component.pendingSubmitType).toBe('referral');
+    });
+  });
+
+  describe('cancelSubmitResults()', () => {
+    it('clears pendingSubmitType and pendingSubmitPayouts without calling the service', () => {
+      component.pendingSubmitType = 'shop';
+      component.pendingSubmitPayouts = [makeReconPayout()];
+      component.cancelSubmitResults();
+      expect(component.pendingSubmitType).toBeNull();
+      expect(component.pendingSubmitPayouts.length).toBe(0);
+      expect(reconServiceSpy.patchShopPayoutBundle).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('confirmSubmitResults()', () => {
+    it('calls updateShopPayouts when pendingSubmitType is "shop" and clears state', () => {
+      const payouts = [makeReconPayout({ bundleId: 'b1' })];
+      reconServiceSpy.patchShopPayoutBundle.and.returnValue(of(undefined));
+      reconServiceSpy.getPayoutBundles.and.returnValue(of([]));
+
+      component.pendingSubmitType = 'shop';
+      component.pendingSubmitPayouts = payouts;
+      component.confirmSubmitResults();
+
+      expect(reconServiceSpy.patchShopPayoutBundle).toHaveBeenCalledTimes(1);
+      expect(component.pendingSubmitType).toBeNull();
+      expect(component.pendingSubmitPayouts.length).toBe(0);
+    });
+
+    it('calls patchMessengerPayoutBundle when pendingSubmitType is "messenger"', () => {
+      const payouts = [makeReconPayout({ bundleId: 'b2' })];
+      reconServiceSpy.patchMessengerPayoutBundle.and.returnValue(of(undefined));
+      reconServiceSpy.getPayoutBundles.and.returnValue(of([]));
+
+      component.pendingSubmitType = 'messenger';
+      component.pendingSubmitPayouts = payouts;
+      component.confirmSubmitResults();
+
+      expect(reconServiceSpy.patchMessengerPayoutBundle).toHaveBeenCalledTimes(1);
+      expect(component.pendingSubmitType).toBeNull();
+    });
+
+    it('calls patchAmbassadorPayoutBundle when pendingSubmitType is "ambassador"', () => {
+      const payouts = [makeReconPayout({ bundleId: 'b3' })];
+      reconServiceSpy.patchAmbassadorPayoutBundle.and.returnValue(of(undefined));
+      reconServiceSpy.getAmbassadorPayoutBundle.and.returnValue(of(makeBundle([])));
+
+      component.pendingSubmitType = 'ambassador';
+      component.pendingSubmitPayouts = payouts;
+      component.confirmSubmitResults();
+
+      expect(reconServiceSpy.patchAmbassadorPayoutBundle).toHaveBeenCalledTimes(1);
+      expect(component.pendingSubmitType).toBeNull();
+    });
+
+    it('calls patchReferralPartnerPayoutBundle when pendingSubmitType is "referral"', () => {
+      const payouts = [makeReconPayout({ bundleId: 'b4' })];
+      reconServiceSpy.patchReferralPartnerPayoutBundle.and.returnValue(of(undefined));
+      reconServiceSpy.getReferralPartnerPayoutBundle.and.returnValue(of(makeBundle([], { type: 'REFERRAL_PARTNER' })));
+
+      component.pendingSubmitType = 'referral';
+      component.pendingSubmitPayouts = payouts;
+      component.confirmSubmitResults();
+
+      expect(reconServiceSpy.patchReferralPartnerPayoutBundle).toHaveBeenCalledTimes(1);
+      expect(component.pendingSubmitType).toBeNull();
+    });
+
+    it('does nothing when pendingSubmitType is null', () => {
+      component.pendingSubmitType = null;
+      component.pendingSubmitPayouts = [];
+      component.confirmSubmitResults();
+      expect(reconServiceSpy.patchShopPayoutBundle).not.toHaveBeenCalled();
+      expect(reconServiceSpy.patchMessengerPayoutBundle).not.toHaveBeenCalled();
+      expect(reconServiceSpy.patchAmbassadorPayoutBundle).not.toHaveBeenCalled();
+      expect(reconServiceSpy.patchReferralPartnerPayoutBundle).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('pendingSubmitPaidCount and pendingSubmitUnpaidCount getters', () => {
+    it('pendingSubmitPaidCount counts paid=true entries', () => {
+      component.pendingSubmitPayouts = [
+        makeReconPayout({ paid: true }),
+        makeReconPayout({ id: 'p2', paid: true }),
+        makeReconPayout({ id: 'p3', paid: false })
+      ];
+      expect(component.pendingSubmitPaidCount).toBe(2);
+    });
+
+    it('pendingSubmitUnpaidCount counts paid=false entries', () => {
+      component.pendingSubmitPayouts = [
+        makeReconPayout({ paid: true }),
+        makeReconPayout({ id: 'p2', paid: false }),
+        makeReconPayout({ id: 'p3', paid: false })
+      ];
+      expect(component.pendingSubmitUnpaidCount).toBe(2);
+    });
+
+    it('both return 0 on empty array', () => {
+      component.pendingSubmitPayouts = [];
+      expect(component.pendingSubmitPaidCount).toBe(0);
+      expect(component.pendingSubmitUnpaidCount).toBe(0);
+    });
+  });
+
+  describe('getPendingCsvCount()', () => {
+    it('returns PENDING shop count when pendingCsvType is "shop"', () => {
+      component.shopGroupedPayouts = {
+        PENDING: [makeReconPayout(), makeReconPayout({ id: 'p2' })],
+        PROCESSING: [makeReconPayout({ id: 'p3', payoutStage: 'PROCESSING' })]
+      };
+      component.pendingCsvType = 'shop';
+      expect(component.getPendingCsvCount()).toBe(2);
+    });
+
+    it('returns PENDING messenger count when pendingCsvType is "messenger"', () => {
+      component.userGroupedPayouts = {
+        PENDING: [makeReconPayout()]
+      };
+      component.pendingCsvType = 'messenger';
+      expect(component.getPendingCsvCount()).toBe(1);
+    });
+
+    it('returns PENDING ambassador count when pendingCsvType is "ambassador"', () => {
+      component.ambassadorGroupedPayouts = {
+        PENDING: [makeReconPayout(), makeReconPayout({ id: 'p2' }), makeReconPayout({ id: 'p3' })]
+      };
+      component.pendingCsvType = 'ambassador';
+      expect(component.getPendingCsvCount()).toBe(3);
+    });
+
+    it('returns PENDING referral count when pendingCsvType is "referral"', () => {
+      component.referralGroupedPayouts = { PENDING: [] };
+      component.pendingCsvType = 'referral';
+      expect(component.getPendingCsvCount()).toBe(0);
+    });
+
+    it('returns 0 when pendingCsvType is null', () => {
+      component.pendingCsvType = null;
+      expect(component.getPendingCsvCount()).toBe(0);
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Suite 4: UI-001 — UX helper methods
+// ---------------------------------------------------------------------------
+
+describe('ReconDashboardComponent — UI-001 UX helper methods', () => {
+  let component: ReconDashboardComponent;
+  let fixture: ComponentFixture<ReconDashboardComponent>;
+  let reconServiceSpy: jasmine.SpyObj<ReconPayoutService>;
+
+  beforeEach(async () => {
+    reconServiceSpy = jasmine.createSpyObj('ReconPayoutService', [
+      'getPayoutBundles',
+      'getAmbassadorPayoutBundle',
+      'getReferralPartnerPayoutBundle',
+      'triggerShopCsvDownload',
+      'triggerMessengerCsvDownload',
+      'triggerAmbassadorCsvDownload',
+      'triggerReferralPartnerCsvDownload',
+      'patchShopPayoutBundle',
+      'patchMessengerPayoutBundle',
+      'patchAmbassadorPayoutBundle',
+      'patchReferralPartnerPayoutBundle'
+    ]);
+
+    reconServiceSpy.getPayoutBundles.and.returnValue(of([]));
+    reconServiceSpy.getAmbassadorPayoutBundle.and.returnValue(of(makeBundle([])));
+    reconServiceSpy.getReferralPartnerPayoutBundle.and.returnValue(of(makeBundle([], { type: 'REFERRAL_PARTNER' })));
+
+    await TestBed.configureTestingModule({
+      declarations: [ReconDashboardComponent],
+      imports: [RouterTestingModule],
+      providers: [{ provide: ReconPayoutService, useValue: reconServiceSpy }]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(ReconDashboardComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  describe('isZeroAmount()', () => {
+    it('returns true when both total and commissionAmount are 0', () => {
+      expect(component.isZeroAmount(makeReconPayout({ total: 0, commissionAmount: 0 }))).toBeTrue();
+    });
+
+    it('returns true when total is 0 and commissionAmount is undefined', () => {
+      expect(component.isZeroAmount(makeReconPayout({ total: 0, commissionAmount: undefined }))).toBeTrue();
+    });
+
+    it('returns false when total is non-zero', () => {
+      expect(component.isZeroAmount(makeReconPayout({ total: 50 }))).toBeFalse();
+    });
+
+    it('returns false when commissionAmount is non-zero (even if total is 0)', () => {
+      expect(component.isZeroAmount(makeReconPayout({ total: 0, commissionAmount: 25 }))).toBeFalse();
+    });
+  });
+
+  describe('isMissingName()', () => {
+    it('returns true when toName is empty string', () => {
+      expect(component.isMissingName(makeReconPayout({ toName: '' }))).toBeTrue();
+    });
+
+    it('returns true when toName is "Customer" (case-insensitive)', () => {
+      expect(component.isMissingName(makeReconPayout({ toName: 'Customer' }))).toBeTrue();
+      expect(component.isMissingName(makeReconPayout({ toName: 'CUSTOMER' }))).toBeTrue();
+    });
+
+    it('returns false for a real name', () => {
+      expect(component.isMissingName(makeReconPayout({ toName: 'Thabo Nkosi' }))).toBeFalse();
+    });
+  });
+
+  describe('isEwallet()', () => {
+    it('returns true for a valid 06x number', () => {
+      expect(component.isEwallet('0612345678')).toBeTrue();
+    });
+
+    it('returns true for a valid 07x number', () => {
+      expect(component.isEwallet('0712345678')).toBeTrue();
+    });
+
+    it('returns true for a valid 08x number', () => {
+      expect(component.isEwallet('0812345678')).toBeTrue();
+    });
+
+    it('returns true for a +27 international format', () => {
+      expect(component.isEwallet('+27812345678')).toBeTrue();
+    });
+
+    it('returns false for a standard bank account number', () => {
+      expect(component.isEwallet('62012345678')).toBeFalse();
+    });
+
+    it('returns false for an empty string', () => {
+      expect(component.isEwallet('')).toBeFalse();
+    });
+  });
+
+  describe('getStatusBadgeLabel()', () => {
+    it('prefixes PENDING with dash', () => {
+      expect(component.getStatusBadgeLabel('PENDING')).toBe('— PENDING');
+    });
+
+    it('prefixes PROCESSING with angle bracket', () => {
+      expect(component.getStatusBadgeLabel('PROCESSING')).toBe('> PROCESSING');
+    });
+
+    it('prefixes COMPLETED with check mark', () => {
+      expect(component.getStatusBadgeLabel('COMPLETED')).toBe('✓ COMPLETED');
+    });
+
+    it('prefixes VOIDED with cross', () => {
+      expect(component.getStatusBadgeLabel('VOIDED')).toBe('✗ VOIDED');
+    });
+
+    it('returns unknown stage as-is', () => {
+      expect(component.getStatusBadgeLabel('CUSTOM_STAGE')).toBe('CUSTOM_STAGE');
+    });
+  });
+
+  describe('checkedCount() and actionableCount()', () => {
+    it('checkedCount returns count of paid=true with non-zero amount', () => {
+      const payouts = [
+        makeReconPayout({ paid: true, total: 100 }),
+        makeReconPayout({ id: 'p2', paid: true, total: 0, commissionAmount: 0 }),  // R0.00 — excluded
+        makeReconPayout({ id: 'p3', paid: false, total: 50 })
+      ];
+      expect(component.checkedCount(payouts)).toBe(1);
+    });
+
+    it('actionableCount returns count of non-zero amount payouts', () => {
+      const payouts = [
+        makeReconPayout({ total: 100 }),
+        makeReconPayout({ id: 'p2', total: 0, commissionAmount: 0 }),  // R0.00
+        makeReconPayout({ id: 'p3', total: 50 })
+      ];
+      expect(component.actionableCount(payouts)).toBe(2);
+    });
+
+    it('actionableCount counts ambassador payout with non-zero commissionAmount', () => {
+      const payouts = [
+        makeReconPayout({ total: 0, commissionAmount: 75 })
+      ];
+      expect(component.actionableCount(payouts)).toBe(1);
+    });
   });
 });
