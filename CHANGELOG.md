@@ -1,5 +1,64 @@
 # Changelog
 
+## [1.26.0] — 2026-12-07
+
+**Release type:** Patch Release (P1 — intentional revert of prior security/UX hardening per co-founder instruction)
+
+**Summary:** Restores the hidden triple-tap SMS-fallback gesture on the "Registration" heading in the phone-verification screen (PV-7-REVERT, PR #73), deliberately reversing the PV-7 removal that shipped in v1.24.0 on Lindani Masinga's explicit instruction.
+
+### Changes
+
+- [REVERT] PV-7-REVERT (PR #73): Restores `onHeadingTap()`, `_headingTapCount`, and `_headingTapTimer` in `PhoneVerificationComponent`. Three taps on the "Registration" `<h3>` heading within a debounce window set `loginMethod = 'sms'`, re-enabling the hidden SMS fallback gesture. This deliberately reverses the [SECURITY] PV-7 removal shipped in v1.24.0, which had removed the gesture on accessibility/discoverability grounds. Restoration is per Lindani Masinga's explicit instruction.
+- [TEST] Triple-tap gesture `describe` block restored in `phone-verification.component.spec.ts`, covering single-tap no-op, second-tap no-op, third-tap trigger, and timer-reset-on-miss cases.
+
+### Advisory notice
+
+The hidden-gesture discoverability and keyboard-reachability concern raised during the 2026-11-27 UX review (PV-7) is recorded as **ACCEPTED / ADVISORY** — it is not blocking this release. The gesture is intentionally undiscoverable and is not keyboard-reachable; this is a known, accepted trade-off per co-founder direction.
+
+### Known issues carried forward (not part of this release)
+
+1. Firebase async auth-restore race: `firebase.service.ts:154` reads `auth.currentUser` synchronously while Firebase Auth restores its session from IndexedDB — an admin landing on a deep link during that window gets bounced to `/business/verify`. Needs its own ticket.
+2. UAT environment gap: every store in the UAT admin test account routes to `/business/tier-select/{storeId}` instead of store management, blocking AC-03 from UI-level live verification. Separate gap, not a regression.
+3. Minor code duplication: `new HttpHeaders({...this.headers, Authorization: ...})` is now constructed in 5 methods in `izinga-order-management.service.ts`; a `buildAuthHeaders(token)` helper would converge them. Non-blocking.
+4. ijudi-api UAT returns HTTP 500 "Access Denied" for unauthenticated admin calls where prod returns 401 — Spring Security exception-handler config divergence, separate repo/ticket.
+
+### Breaking changes
+
+None. Pure frontend change. No API contract, routing, data model, Firebase schema, JWT, or MCP tool changes.
+
+### Deployment sequence
+
+`izinga-onboarding` web deploy — standalone. No backend dependency.
+
+### Rollback steps
+
+1. Firebase Hosting: `firebase hosting:rollback --project ijudi-d19bd` (or select release v1.25.0 in the Firebase Hosting console history for target `onboarding-izinga`).
+2. Pure frontend deploy — no database migration, no API contract change. Rolling back to v1.25.0 is safe independently and restores the PV-7 state (gesture removed).
+
+### Smoke test plan
+
+1. Navigate to `/indivisuals/verify` — expected: "Registration" heading is present and clicking it three times in rapid succession sets the SMS fallback (no visible UI change, verify via DevTools or observe `loginMethod` state if console logging is active).
+2. Complete a normal OTP verification flow from `/indivisuals/verify` — expected: phone input, OTP request, and code confirmation all work correctly; triple-tap gesture does not interfere with the standard flow.
+3. Navigate to `/business/verify` — expected: same heading is present; triple-tap gesture behaves identically.
+4. Log in as Admin and open `/indivisuals/pending-approvals` — expected: pending approvals list loads, approve action succeeds; BREACH-2026-002 auth-header fixes from v1.25.0 are intact.
+5. Run `npx ng test --watch=false --browsers=ChromeHeadless` — expected: 863/863 PASS, including the restored triple-tap describe block.
+
+### Post-deployment monitoring
+
+- 15 min: Confirm `/indivisuals/verify` loads in production; OTP flow completes end-to-end for a test number.
+- 1 hour: No increase in support queries from drivers or stores about the verification screen.
+- 24 hours: Growth & Analytics to confirm no anomaly in driver onboarding completions or OTP verification failure rate.
+
+### Gate citations
+
+- PV-7-REVERT Code Review: PASS
+- QA: live-verified on `bugfix/pv-7-revert`; 863/863 unit tests green; dev build clean
+- Lindani Masinga direct release authorization: 2026-12-07 (direct response "release" to explicit release-or-hold question)
+
+**Approved by:** Lindani Masinga — 2026-12-07
+
+---
+
 ## [1.25.0] — 2026-12-07
 
 **Release type:** Patch Release (P1 — security fix + UX improvements)
