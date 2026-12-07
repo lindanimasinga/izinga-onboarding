@@ -1,5 +1,76 @@
 # Changelog
 
+## [1.25.0] — 2026-12-07
+
+**Release type:** Patch Release (P1 — security fix + UX improvements)
+
+**Summary:** Restores admin functionality broken by ijudi-api v1.19.0's auth enforcement (BREACH-2026-002) by attaching a Firebase Bearer token to three admin service calls, and ships recon-dashboard UI-001 P0/P1/P2 UX improvements.
+
+### Changes
+
+- [FIX] BREACH-2026-002 (AC-01): `getPendingApprovals()` now attaches a Firebase Bearer token via `getFirebaseIdToken()` + `switchMap` (ADR-018 pattern), restoring `GET /user/pending-approvals` for all Admin users. Live-verified against production backend: JWT parsed, role=Admin confirmed, 6 pending approvals returned successfully.
+- [FIX] BREACH-2026-002 (AC-02): `updateCustomer()` now attaches a Firebase Bearer token before `PATCH /user/:id`, restoring Approve Profile for all Admin users. Live-verified: JWT parsed, PATCH succeeded, "User updated" response confirmed.
+- [FIX] BREACH-2026-002 (AC-03): `deleteUser()` now attaches a Firebase Bearer token before `DELETE /user/:id`, restoring Team Messengers delete and Store Messengers delete. Verified by identical ADR-018 code transformation and unit test coverage (FIX-03); UI live-verification deferred due to a UAT environment gap (see known issues).
+- [NEW] Recon Dashboard UI-001 (P0): CSV trigger buttons renamed to "Download CSV & Advance to Processing" with btn-csv-warning warning style.
+- [NEW] Recon Dashboard UI-001 (P0): PENDING payout count added to CSV confirmation modal body via `getPendingCsvCount()`.
+- [NEW] Recon Dashboard UI-001 (P0): Persistent processing-stage warning banner added above each recipient table ("Any recipient left unchecked will revert to PENDING…").
+- [NEW] Recon Dashboard UI-001 (P0): Submit Results confirmation modal gated by `pendingSubmitType`/`pendingSubmitPayouts`; shows paid vs reverting counts before calling patch service. Paid checkboxes wrapped in `paid-checkbox-label` for 44×44px min touch target.
+- [IMPROVED] Recon Dashboard UI-001 (P1): R0.00 rows muted (opacity 0.45), Paid checkbox disabled; `markAllPayments` skips zero-amount rows via `isZeroAmount()`.
+- [IMPROVED] Recon Dashboard UI-001 (P1): "Name missing" badge for blank or placeholder `toName` (`isMissingName`).
+- [IMPROVED] Recon Dashboard UI-001 (P1): Bank sub-label shows "eWallet" for SA mobile number pattern, else "Account no." (`isEwallet`).
+- [IMPROVED] Recon Dashboard UI-001 (P1): Status badges prefixed with text symbol for WCAG 1.4.1 colour-independence ("— PENDING", "> PROCESSING", "✓ COMPLETED").
+- [IMPROVED] Recon Dashboard UI-001 (P2): Live "{{checkedCount}} of {{actionableCount}} marked Paid" counter next to Submit Results button.
+- [IMPROVED] Recon Dashboard UI-001 (P2): Section expand/collapse toggle enlarged to 44×44px touch target with `aria-label`.
+- [TEST] FIX-01/02/03: Unit tests added for `updateCustomer`, `deleteUser`, and `getPendingApprovals` confirming Authorization header is present in all three calls; test fails if header is removed.
+
+### Known issues carried forward (not part of this release)
+
+1. Firebase async auth-restore race: `firebase.service.ts:154` reads `auth.currentUser` synchronously while Firebase Auth restores its session from IndexedDB — an admin landing on a deep link during that window gets bounced to `/business/verify`. Needs its own ticket.
+2. UAT environment gap: every store in the UAT admin test account routes to `/business/tier-select/{storeId}` instead of store management, blocking AC-03 from UI-level live verification. Separate gap, not a regression.
+3. Minor code duplication: `new HttpHeaders({...this.headers, Authorization: ...})` is now constructed in 5 methods in `izinga-order-management.service.ts`; a `buildAuthHeaders(token)` helper would converge them. Non-blocking.
+4. ijudi-api UAT returns HTTP 500 "Access Denied" for unauthenticated admin calls where prod returns 401 — Spring Security exception-handler config divergence, separate repo/ticket.
+
+### Breaking changes
+
+None. Pure auth-header addition + frontend-only UX changes. No API contract, routing, data model, Firebase schema, JWT, or MCP tool changes.
+
+### Deployment sequence
+
+`izinga-onboarding` web deploy — standalone. ijudi-api v1.19.0 is already live in production (deployed 2026-12-04).
+
+### Rollback steps
+
+1. Firebase Hosting: `firebase hosting:rollback --project ijudi-d19bd` (or select release v1.24.0 in the Firebase Hosting console history for target `onboarding-izinga`).
+2. Pure frontend deploy — no database migration, no API contract change. Rolling back to v1.24.0 is safe independently.
+3. Note: rolling back to v1.24.0 restores the broken pre-BREACH-2026-002-fix state (admin flows return 401/403 from the backend). Keep the backend at ijudi-api v1.19.0; only roll back the frontend if the new release itself introduces a regression beyond the auth fix.
+
+### Smoke test plan
+
+1. Log in as an Admin user and navigate to `/indivisuals/pending-approvals` — expected: pending approvals list loads without 401/403 error; at least one applicant is visible (or empty-state message if none pending).
+2. Select a pending applicant and click Approve — expected: approval succeeds, user is removed from the pending list, no console auth error.
+3. Navigate to Team Messengers or Store Messengers as Admin and attempt to delete a messenger — expected: delete request succeeds without 401/403 (AC-03; verify via browser DevTools Network tab if the UAT environment store-access gap blocks full UI flow).
+4. Open the Recon Dashboard as Admin — expected: Submit Results modal appears with paid vs reverting counts when triggered; R0.00 rows are muted; status badges show text symbols ("— PENDING", "✓ COMPLETED").
+5. Download a CSV on the Recon Dashboard — expected: button reads "Download CSV & Advance to Processing"; confirmation modal shows PENDING count before confirming.
+6. Run `npx ng test --watch=false --browsers=ChromeHeadless` — expected: 859/859 PASS.
+
+### Post-deployment monitoring
+
+- 15 min: Confirm `/indivisuals/pending-approvals` loads in production for an Admin user; verify one approve action succeeds end-to-end.
+- 1 hour: No increase in support queries from admin users about access denied or broken approval flows.
+- 24 hours: Growth & Analytics to confirm no anomaly in admin approval throughput or driver onboarding completions.
+
+### Gate citations
+
+- BREACH-2026-002 Code Review: PASS (iZinga Code Reviewer — independent `git diff` confirmation of ADR-018 pattern on all three methods, unit test coverage reviewed)
+- QA Gate 1 (bugfix): AC-01 live-verified with wire-level backend log evidence; AC-02 live-verified; AC-03 verified by code transformation + unit test coverage (UI-level deferred, accepted by Lindani)
+- QA Gate 2 regression (Release Manager): 859/859 PASS on develop — 2026-12-07
+- Dev build (Gate 2): CLEAN — pre-existing budget/CommonJS warnings only — 2026-12-07
+- Lindani Masinga direct release authorization: 2026-12-07 ("proceed to release and deploy")
+
+**Approved by:** Lindani Masinga — 2026-12-07
+
+---
+
 ## [1.24.0] — 2026-12-03
 
 **Release type:** Feature (P2 — UX improvement batch)
