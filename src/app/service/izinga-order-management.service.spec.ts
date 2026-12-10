@@ -367,8 +367,8 @@ describe('IzingaOrderManagementService', () => {
       req.flush({ userId: userProfile.id, linkCode: cardId.toUpperCase() });
     });
 
-    it('Test case 2: uppercases the cardId regardless of input casing', () => {
-      service.linkCard(userProfile, 'mIxEdCaSe').subscribe();
+    it('Test case 2: trims whitespace and uppercases the cardId', () => {
+      service.linkCard(userProfile, '  mIxEdCaSe  ').subscribe();
 
       const req = httpTestingController.expectOne(`${environment.izingaUrl}/linkCode`);
       expect(req.request.body.linkCode).toBe('MIXEDCASE');

@@ -74,6 +74,9 @@ export class UserUpdateComponent implements OnDestroy {
 
   // Whole-request submit failure (backend rejection or network error)
   submitErrorMessage: string | undefined;
+  // SEC-LC-01: card-link failure after a successful profile save — separate from submitErrorMessage
+  // so the template can prefix it with "Card not linked." rather than "Registration failed."
+  cardLinkErrorMessage: string | undefined;
 
   userProfile: UserProfile = {
     imageUrl: "https://pbs.twimg.com/media/C1OKE9QXgAAArDp.jpg",
@@ -156,6 +159,7 @@ export class UserUpdateComponent implements OnDestroy {
     this.showBranchCodeError = false;
     this.showBankPhoneError = false;
     this.submitErrorMessage = undefined;
+    this.cardLinkErrorMessage = undefined;
     if (!this.profilePictureUploaded) {
       this.showProfilePictureError = true;
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -259,18 +263,23 @@ export class UserUpdateComponent implements OnDestroy {
         relativeTo: this.route,
         queryParams: { name: firstName }
       });
-      if (this.cardId) {
+      if (this.cardId?.trim()) {
         // SEC-LC-01: wait for card link before navigating; show error on failure without navigating.
+        // On failure the profile is already saved (userExist is now true), so the "Update" button
+        // becomes available and the user can fix the card code and retry via updateCustomer().
         this.linkCode().subscribe({
           next: () => {
             console.log(`customer ${this.userProfile.id} has linked the code ${this.cardId}`);
             doNavigateCreate();
           },
           error: (linkError) => {
-            const code = this.cardId?.toUpperCase();
-            this.submitErrorMessage = linkError?.status === 400
-              ? `Your profile was saved, but card ${code} is already linked to another account.`
-              : `Your profile was saved, but we couldn't link card ${code}. Check the code and try again.`;
+            const code = this.cardId?.trim().toUpperCase();
+            const isAlreadyLinked = linkError?.status === 400
+              && typeof linkError?.error === 'string'
+              && linkError.error.includes('Code already linked');
+            this.cardLinkErrorMessage = isAlreadyLinked
+              ? `Card ${code} is already linked to another account.`
+              : `We couldn't link card ${code}. Check the code and try again.`;
           }
         });
       } else {
@@ -296,6 +305,7 @@ export class UserUpdateComponent implements OnDestroy {
     this.showBranchCodeError = false;
     this.showBankPhoneError = false;
     this.submitErrorMessage = undefined;
+    this.cardLinkErrorMessage = undefined;
     if (!this.roleDescription?.trim()) {
       this.showRoleDescriptionError = true;
       return;
@@ -383,7 +393,7 @@ export class UserUpdateComponent implements OnDestroy {
         }
       };
 
-      if (this.cardId) {
+      if (this.cardId?.trim()) {
         // SEC-LC-01: wait for card link before navigating; show error on failure without navigating.
         this.linkCode().subscribe({
           next: () => {
@@ -391,10 +401,13 @@ export class UserUpdateComponent implements OnDestroy {
             doNavigateUpdate();
           },
           error: (linkError) => {
-            const code = this.cardId?.toUpperCase();
-            this.submitErrorMessage = linkError?.status === 400
-              ? `Your profile was saved, but card ${code} is already linked to another account.`
-              : `Your profile was saved, but we couldn't link card ${code}. Check the code and try again.`;
+            const code = this.cardId?.trim().toUpperCase();
+            const isAlreadyLinked = linkError?.status === 400
+              && typeof linkError?.error === 'string'
+              && linkError.error.includes('Code already linked');
+            this.cardLinkErrorMessage = isAlreadyLinked
+              ? `Card ${code} is already linked to another account.`
+              : `We couldn't link card ${code}. Check the code and try again.`;
           }
         });
       } else {

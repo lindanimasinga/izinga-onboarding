@@ -1200,38 +1200,56 @@ describe('UserUpdateComponent — SEC-LC-01 linkCode() error handling', () => {
     expect(component.submitErrorMessage).toBeUndefined();
   }));
 
-  // TC-LC-02: createCustomer() — link failure (non-400) → sets error, no navigate
-  it('TC-LC-02: createCustomer() sets submitErrorMessage and does not navigate when linkCard fails (non-400)', fakeAsync(() => {
+  // TC-LC-02: createCustomer() — link failure (non-400) → sets cardLinkErrorMessage, no navigate
+  it('TC-LC-02: createCustomer() sets cardLinkErrorMessage and does not navigate when linkCard fails (non-400)', fakeAsync(() => {
     (component as any).cardId = 'CODE02';
     (component as any).hasTipCard = true;
     const registeredUser = buildUser({ id: 'u-lc-02', name: 'Link Fail' });
     mockOrderService.registerCustomer.and.returnValue(of(registeredUser));
-    mockOrderService.linkCard.and.returnValue(throwError(() => ({ status: 500 })));
+    mockOrderService.linkCard.and.returnValue(throwError(() => ({ status: 500, error: 'Internal Server Error' })));
     const navigateSpy = spyOn(router, 'navigate');
 
     component.createCustomer();
     tick();
 
-    expect(component.submitErrorMessage).toBeTruthy();
-    expect(component.submitErrorMessage).toContain('CODE02');
-    expect(component.submitErrorMessage).toContain('profile was saved');
+    expect(component.submitErrorMessage).toBeUndefined();
+    expect(component.cardLinkErrorMessage).toBeTruthy();
+    expect(component.cardLinkErrorMessage).toContain('CODE02');
     expect(navigateSpy).not.toHaveBeenCalled();
   }));
 
-  // TC-LC-03: createCustomer() — HTTP 400 → "already linked" message, no navigate
-  it('TC-LC-03: createCustomer() shows "already linked" message on HTTP 400 and does not navigate', fakeAsync(() => {
+  // TC-LC-03a: createCustomer() — HTTP 400 with "Code already linked" body → "already linked" message
+  it('TC-LC-03a: createCustomer() shows "already linked" message when 400 error body contains "Code already linked"', fakeAsync(() => {
     (component as any).cardId = 'CODE03';
     (component as any).hasTipCard = true;
-    const registeredUser = buildUser({ id: 'u-lc-03', name: 'Already Linked' });
+    const registeredUser = buildUser({ id: 'u-lc-03a', name: 'Already Linked' });
     mockOrderService.registerCustomer.and.returnValue(of(registeredUser));
-    mockOrderService.linkCard.and.returnValue(throwError(() => ({ status: 400 })));
+    mockOrderService.linkCard.and.returnValue(throwError(() => ({ status: 400, error: 'Code already linked' })));
     const navigateSpy = spyOn(router, 'navigate');
 
     component.createCustomer();
     tick();
 
-    expect(component.submitErrorMessage).toBeTruthy();
-    expect(component.submitErrorMessage).toContain('already linked');
+    expect(component.cardLinkErrorMessage).toBeTruthy();
+    expect(component.cardLinkErrorMessage).toContain('already linked');
+    expect(navigateSpy).not.toHaveBeenCalled();
+  }));
+
+  // TC-LC-03b: createCustomer() — HTTP 400 with OTHER body → generic message (not "already linked")
+  it('TC-LC-03b: createCustomer() shows generic error message when 400 error body does not say "Code already linked"', fakeAsync(() => {
+    (component as any).cardId = 'CODE03B';
+    (component as any).hasTipCard = true;
+    const registeredUser = buildUser({ id: 'u-lc-03b', name: 'Validation Fail' });
+    mockOrderService.registerCustomer.and.returnValue(of(registeredUser));
+    mockOrderService.linkCard.and.returnValue(throwError(() => ({ status: 400, error: 'Invalid card format' })));
+    const navigateSpy = spyOn(router, 'navigate');
+
+    component.createCustomer();
+    tick();
+
+    expect(component.cardLinkErrorMessage).toBeTruthy();
+    expect(component.cardLinkErrorMessage).not.toContain('already linked');
+    expect(component.cardLinkErrorMessage).toContain('CODE03B');
     expect(navigateSpy).not.toHaveBeenCalled();
   }));
 
@@ -1248,6 +1266,40 @@ describe('UserUpdateComponent — SEC-LC-01 linkCode() error handling', () => {
     expect(mockOrderService.linkCard).not.toHaveBeenCalled();
     expect(navigateSpy).toHaveBeenCalled();
     expect(component.submitErrorMessage).toBeUndefined();
+    expect(component.cardLinkErrorMessage).toBeUndefined();
+  }));
+
+  // TC-LC-04b: createCustomer() — whitespace-only cardId → treated as no card, no link call
+  it('TC-LC-04b: createCustomer() treats whitespace-only cardId as no card — no linkCard call, navigates directly', fakeAsync(() => {
+    (component as any).cardId = '   ';
+    (component as any).hasTipCard = true;
+    const registeredUser = buildUser({ id: 'u-lc-04b', name: 'Whitespace Card' });
+    mockOrderService.registerCustomer.and.returnValue(of(registeredUser));
+    const navigateSpy = spyOn(router, 'navigate');
+
+    component.createCustomer();
+    tick();
+
+    expect(mockOrderService.linkCard).not.toHaveBeenCalled();
+    expect(navigateSpy).toHaveBeenCalled();
+  }));
+
+  // TC-LC-04c: createCustomer() link failure → userExist becomes true (retry goes to updateCustomer path)
+  it('TC-LC-04c: after createCustomer() link failure, userExist is true because profile is now registered', fakeAsync(() => {
+    (component as any).cardId = 'CODE04C';
+    (component as any).hasTipCard = true;
+    const registeredUser = buildUser({ id: 'u-lc-04c', role: UserProfile.RoleEnum.MESSENGER, name: 'Retry Driver' });
+    mockOrderService.registerCustomer.and.returnValue(of(registeredUser));
+    mockOrderService.linkCard.and.returnValue(throwError(() => ({ status: 500, error: 'server error' })));
+    spyOn(router, 'navigate');
+
+    component.createCustomer();
+    tick();
+
+    // After a successful registerCustomer() + failed linkCard(), userProfile has id+role set.
+    // userExist returns true, so the retry click goes to updateCustomer() (PATCH /user/{id})
+    // rather than creating a duplicate profile via registerCustomer() again.
+    expect(component.userExist).toBeTrue();
   }));
 
   // TC-LC-05: updateCustomer() — link success → navigates normally
@@ -1267,23 +1319,24 @@ describe('UserUpdateComponent — SEC-LC-01 linkCode() error handling', () => {
     );
     expect(navigateSpy).toHaveBeenCalled();
     expect(component.submitErrorMessage).toBeUndefined();
+    expect(component.cardLinkErrorMessage).toBeUndefined();
   }));
 
-  // TC-LC-06: updateCustomer() — link failure → sets error, no navigate
-  it('TC-LC-06: updateCustomer() sets submitErrorMessage and does not navigate when linkCard fails', fakeAsync(() => {
+  // TC-LC-06: updateCustomer() — link failure → sets cardLinkErrorMessage, no navigate
+  it('TC-LC-06: updateCustomer() sets cardLinkErrorMessage and does not navigate when linkCard fails', fakeAsync(() => {
     (component as any).userProfile = buildUser({ id: 'u-lc-06', role: UserProfile.RoleEnum.MESSENGER });
     (component as any).cardId = 'CODE06';
     const updatedUser = buildUser({ id: 'u-lc-06', role: UserProfile.RoleEnum.MESSENGER });
     mockOrderService.updateCustomer.and.returnValue(of(updatedUser));
-    mockOrderService.linkCard.and.returnValue(throwError(() => ({ status: 403 })));
+    mockOrderService.linkCard.and.returnValue(throwError(() => ({ status: 403, error: 'Forbidden' })));
     const navigateSpy = spyOn(router, 'navigate');
 
     component.updateCustomer();
     tick();
 
-    expect(component.submitErrorMessage).toBeTruthy();
-    expect(component.submitErrorMessage).toContain('CODE06');
-    expect(component.submitErrorMessage).toContain('profile was saved');
+    expect(component.submitErrorMessage).toBeUndefined();
+    expect(component.cardLinkErrorMessage).toBeTruthy();
+    expect(component.cardLinkErrorMessage).toContain('CODE06');
     expect(navigateSpy).not.toHaveBeenCalled();
   }));
 
@@ -1301,5 +1354,21 @@ describe('UserUpdateComponent — SEC-LC-01 linkCode() error handling', () => {
     expect(mockOrderService.linkCard).not.toHaveBeenCalled();
     expect(navigateSpy).toHaveBeenCalled();
     expect(component.submitErrorMessage).toBeUndefined();
+    expect(component.cardLinkErrorMessage).toBeUndefined();
+  }));
+
+  // TC-LC-08: updateCustomer() — whitespace-only cardId → treated as no card, no link call
+  it('TC-LC-08: updateCustomer() treats whitespace-only cardId as no card — no linkCard call, navigates directly', fakeAsync(() => {
+    (component as any).userProfile = buildUser({ id: 'u-lc-08', role: UserProfile.RoleEnum.MESSENGER });
+    (component as any).cardId = '  ';
+    const updatedUser = buildUser({ id: 'u-lc-08', role: UserProfile.RoleEnum.MESSENGER });
+    mockOrderService.updateCustomer.and.returnValue(of(updatedUser));
+    const navigateSpy = spyOn(router, 'navigate');
+
+    component.updateCustomer();
+    tick();
+
+    expect(mockOrderService.linkCard).not.toHaveBeenCalled();
+    expect(navigateSpy).toHaveBeenCalled();
   }));
 });

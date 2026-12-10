@@ -383,13 +383,13 @@ export class IzingaOrderManagementService {
     );
   }
 
-  // SEC-LC-01 / ijudi-api v1.20.0: POST /linkCode is now auth-gated.
+  // SEC-LC-01: POST /linkCode is now auth-gated.
   // Firebase JWT Bearer token required so only the account holder can bind a tip card.
   // Pattern follows BREACH-2026-002 — identical to updateCustomer() / deleteUser() above.
   linkCard(userProfile: UserProfile, cardId: string): Observable<UserCardLink> {
     const userCardLink = {
       'userId': userProfile.id,
-      'linkCode': cardId.toUpperCase()
+      'linkCode': cardId.trim().toUpperCase()
     };
     return this.firebaseService.getFirebaseIdToken().pipe(
       switchMap(token => {
