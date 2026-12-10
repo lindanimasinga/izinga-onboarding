@@ -1,0 +1,96 @@
+<div class="container mt-4">
+
+  <!-- Page title -->
+  <div class="text-center mb-4">
+    <h2 class="fw-bold">QR Tip Card Generator</h2>
+    <p class="text-muted">Generate a batch of iZinga QR tip card images for drivers</p>
+  </div>
+
+  <!-- Back link to reconciliation dashboard -->
+  <div class="mb-3">
+    <a routerLink="/admin/recon" class="btn btn-outline-dark btn-sm">&larr; Reconciliation Dashboard</a>
+  </div>
+
+  <!-- Generator form -->
+  <div class="card">
+    <div class="card-body">
+
+      <form #cardForm="ngForm" (ngSubmit)="onSubmit()" novalidate>
+
+        <!-- Batch size field -->
+        <div class="mb-3">
+          <label for="batchSize" class="form-label">Batch size</label>
+          <input
+            id="batchSize"
+            name="batchSize"
+            type="number"
+            class="form-control"
+            [(ngModel)]="batchSize"
+            min="1"
+            max="100"
+            step="1"
+            [disabled]="isLoading"
+            #batchSizeInput="ngModel"
+            placeholder="Enter a number between 1 and 100"
+          />
+          <div class="form-text text-muted">Up to 100 cards per batch.</div>
+          <div
+            *ngIf="batchSize !== null && batchSize !== undefined && !batchSizeValid"
+            class="qr-card-error-text mt-1"
+            role="alert"
+          >
+            Batch size must be a whole number between 1 and 100.
+          </div>
+        </div>
+
+        <!-- Theme field -->
+        <div class="mb-3">
+          <label for="theme" class="form-label">Card theme</label>
+          <select
+            id="theme"
+            name="theme"
+            class="form-control"
+            [(ngModel)]="theme"
+            [disabled]="isLoading"
+          >
+            <option value="DARK">Dark</option>
+            <option value="LIGHT">Light</option>
+          </select>
+        </div>
+
+        <!-- Generate button -->
+        <button
+          type="submit"
+          class="btn btn-dark"
+          [disabled]="!formValid || isLoading"
+        >
+          <span *ngIf="isLoading">Generating&hellip;</span>
+          <span *ngIf="!isLoading">Generate Cards</span>
+        </button>
+
+      </form>
+
+      <!-- Success message -->
+      <div
+        *ngIf="successMessage"
+        class="qr-card-success mt-3"
+        role="status"
+        aria-live="polite"
+      >
+        {{ successMessage }}
+      </div>
+
+      <!-- Error message -->
+      <div
+        *ngIf="errorMessage"
+        class="qr-card-error mt-3"
+        role="alert"
+        aria-live="assertive"
+      >
+        {{ errorMessage }}
+      </div>
+
+    </div>
+  </div>
+
+</div>

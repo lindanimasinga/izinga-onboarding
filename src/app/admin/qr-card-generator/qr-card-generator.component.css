@@ -1,0 +1,25 @@
+/* Success alert — matches recon-dashboard alert style */
+.qr-card-success {
+  border-left: 4px solid var(--btn-green-color);
+  color: var(--text-color);
+  background-color: rgba(0, 169, 161, 0.08);
+  padding: 8px 12px;
+  font-size: 0.875rem;
+  border-radius: 2px;
+}
+
+/* Error alert — matches recon-dashboard processing-warning style */
+.qr-card-error {
+  border-left: 4px solid var(--btn-red-color);
+  color: var(--text-color);
+  background-color: rgba(214, 98, 71, 0.08);
+  padding: 8px 12px;
+  font-size: 0.875rem;
+  border-radius: 2px;
+}
+
+/* Inline field validation message */
+.qr-card-error-text {
+  color: var(--btn-red-color);
+  font-size: 0.875rem;
+}
