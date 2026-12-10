@@ -1,3 +1,197 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   iZinga Card — D1 (dark) and D5 (light) designs
+   Artboard: 432 × 685 px (ISO ID-1 portrait).
+   The card is kept at its natural artboard dimensions; the outer container
+   uses a CSS scale transform to fit smaller viewports without horizontal
+   scroll. See UserInfoComponent.updateCardScale() for the scale logic.
+   ───────────────────────────────────────────────────────────────────────── */
+
+/* ── Outer container: reserves exactly the scaled card's visual height ── */
+.izinga-card-outer {
+  width: 100%;
+  overflow: hidden;
+}
+
+/* ── Artboard base ── */
+.izinga-card {
+  width: 432px;
+  height: 685px;
+  flex-shrink: 0; /* must NOT be shrunk by the outer flex container */
+  position: relative;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 25px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 28px 24px 36px;
+  /* Cards must not follow the app's own light/dark theme (AC-B-10) */
+  color: inherit;
+}
+
+/* ── D1 — dark brand ── */
+.izinga-card-d1 {
+  background: #141414 !important;
+}
+
+/* ── D5 — light brand ── */
+.izinga-card-d5 {
+  background: #ffffff !important;
+}
+
+/* ── Logo ── */
+.izinga-card-logo {
+  display: block;
+  object-fit: contain;
+}
+.izinga-card-logo-d1 {
+  width: 110px;
+  height: 37px;
+  margin-bottom: 20px;
+}
+.izinga-card-logo-d5 {
+  width: 96px;
+  height: 44px;
+  margin-bottom: 16px;
+}
+
+/* ── Heading (Catamaran ExtraBold, weight 800) ── */
+.izinga-card-heading {
+  font-family: 'Catamaran', Calibri, sans-serif;
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  white-space: nowrap;
+  text-align: center;
+}
+.izinga-card-d1 .izinga-card-heading {
+  color: #ffffff;
+  margin-bottom: 12px;
+}
+.izinga-card-d5 .izinga-card-heading {
+  color: #212121;
+  margin-bottom: 10px;
+}
+
+/* ── Accent rule ── */
+.izinga-card-rule {
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+.izinga-card-rule-d1 {
+  width: 36px;
+  height: 3px;
+  background: #00A9A1;
+  margin-bottom: 24px;
+}
+.izinga-card-rule-d5 {
+  width: 32px;
+  height: 3px;
+  background: #D66247;
+  margin-bottom: 20px;
+}
+
+/* ── QR tile ── */
+.izinga-card-qr-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.izinga-card-qr-tile-d1 {
+  background: #ffffff;
+  border-radius: 8px;
+  padding: 12px;
+}
+.izinga-card-qr-tile-d5 {
+  background: #ffffff;
+  border: 2px solid #D66247;
+  border-radius: 10px;
+  padding: 12px;
+}
+
+/* ── Name / code box ── */
+.izinga-card-name-box {
+  width: 100%;
+  text-align: center;
+  flex-shrink: 0;
+}
+.izinga-card-name-box-d1 {
+  background: #2e2e2e;
+  border-radius: 6px;
+  padding: 12px 28px;
+  margin-bottom: 10px;
+}
+.izinga-card-name-box-d5 {
+  background: #FDF3F0;
+  border-radius: 8px;
+  border: 1px solid #EFCFC4;
+  padding: 12px 28px;
+  margin-bottom: 8px;
+}
+
+/* ── Name text ──
+   Choice: Catamaran 700 (not monospace) so long names stay legible.
+   letter-spacing is kept at normal (not 0.24em) to prevent long names from
+   overflowing. Overflow is handled with ellipsis.
+ ── */
+.izinga-card-name {
+  font-family: 'Catamaran', Calibri, sans-serif;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.izinga-card-name-d1 {
+  color: #ffffff;
+}
+.izinga-card-name-d5 {
+  color: #212121;
+}
+
+/* ── Footer domain ── */
+.izinga-card-footer {
+  text-align: center;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+  color: #888888;
+  flex-shrink: 0;
+}
+.izinga-card-footer-d1 {
+  font-size: 20px;
+  font-weight: 400;
+  margin-bottom: 6px;
+}
+.izinga-card-footer-d5 {
+  font-size: 17px;
+  font-weight: 400;
+  margin-bottom: 4px;
+}
+
+/* ── Three-colour bottom stripe: coral | teal | gold ── */
+.izinga-card-stripe {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 8px;
+  display: flex;
+}
+.izinga-card-stripe > div {
+  flex: 1;
+}
+.izinga-card-stripe > div:nth-child(1) { background: #D66247; }
+.izinga-card-stripe > div:nth-child(2) { background: #00A9A1; }
+.izinga-card-stripe > div:nth-child(3) { background: #BE833D; }
+
+/* ─────────────────────────────────────────────────────────────────────────
+   Existing / NFC styles kept below
+   ───────────────────────────────────────────────────────────────────────── */
+
 #apple-wallet-button {
     width: 150px;
 }
@@ -5,48 +199,42 @@
 .qrcodeImage {
     display: flex;
     flex: 1;
-  }
-  
-  /* Add custom styles here */
-  .left {
+}
+
+.left {
     display: flex;
     flex: 1;
     justify-content: left;
-  }
+}
 
-  #exportPdf {
-    background: black;
-  }
-
-  /* NFC Status Styles */
-  .alert-info {
+/* NFC Status Styles */
+.alert-info {
     background-color: #d1ecf1;
     border-color: #bee5eb;
     color: #0c5460;
-  }
+}
 
-  .alert-success {
+.alert-success {
     background-color: #d4edda;
     border-color: #c3e6cb;
     color: #155724;
-  }
+}
 
-  .alert-warning {
+.alert-warning {
     background-color: #fff3cd;
     border-color: #ffeaa7;
     color: #856404;
-  }
+}
 
-  /* NFC Button Animation */
-  button:disabled {
+button:disabled {
     opacity: 0.6;
-  }
+}
 
-  .material-icons.rotating {
+.material-icons.rotating {
     animation: rotate 1s linear infinite;
-  }
+}
 
-  @keyframes rotate {
+@keyframes rotate {
     from { transform: rotate(0deg); }
     to { transform: rotate(360deg); }
-  }
+}

@@ -2,28 +2,8 @@
     <div class="row">
         <div class="col order-md-1">
             <form *ngIf="userProfile" class="needs-validation" novalidate>
-               <!-- <div class="bg-dark p-3 mb-3 border">
-                    <div *ngIf="isIOS()" class="mb-3 text-center">
-                        Click to download your unique Izinga Tip Card into Apple Wallet to effortlessly receive payment or tips from customers with a simple scan.
-                    </div>
-                    <div *ngIf="isAndroid()" class="mb-3 text-center">
-                        Click to download your unique Izinga Tip Card into Google Wallet to effortlessly receive payment or tips from customers with a simple scan.
-                    </div>
 
-                    <div *ngIf="isIOS()" class="d-flex justify-content-center">
-                        <a [href]="appleWalletUrl" target="_blank">
-                            <img id="apple-wallet-button" src="../../assets/images/US-UK_Add_to_Apple_Wallet_RGB_101421.svg" />
-                        </a>
-                    </div>
-                    <div *ngIf="isAndroid()" class="d-flex justify-content-center">
-                        <a [href]="appleWalletUrl" target="_blank">
-                            <img id="apple-wallet-button" src="../../assets/images/enZA_add_to_google_wallet_add-wallet-badge.svg" />
-                        </a>
-                    </div>
-                </div> 
-
-                <div class="mb-3 d-flex justify-content-center h4">Or</div>
--->
+                <!-- ───────────── PAGE HEADER (out of scope — not changed) ───────────── -->
                 <div class="d-flex justify-content-center mb-3">
                     <div class="d-flex flex-column align-items-center">
                         <div class="text-center mb-4">
@@ -42,16 +22,16 @@
                                 Share
                             </button>
 
-                             <button *ngIf="isNFCAvailable" class="btn btn-outline-primary btn-sm" type="button" (click)="shareViaNFC()" title="Write tip link to NFC tag" aria-label="Write to NFC" [disabled]="nfcStatus === 'reading' || nfcStatus === 'writing'">
-                                    <i class="material-icons me-1" aria-hidden="true">nfc</i>
-                                    <span *ngIf="nfcStatus !== 'writing'">Write NFC Tag</span>
-                                    <span *ngIf="nfcStatus === 'writing'">Writing...</span>
+                            <button *ngIf="isNFCAvailable" class="btn btn-outline-primary btn-sm" type="button" (click)="shareViaNFC()" title="Write tip link to NFC tag" aria-label="Write to NFC" [disabled]="nfcStatus === 'reading' || nfcStatus === 'writing'">
+                                <i class="material-icons me-1" aria-hidden="true">nfc</i>
+                                <span *ngIf="nfcStatus !== 'writing'">Write NFC Tag</span>
+                                <span *ngIf="nfcStatus === 'writing'">Writing...</span>
                             </button>
 
                             <button *ngIf="isNFCAvailable" class="btn btn-outline-success btn-sm" type="button" (click)="readNFCTag()" title="Read NFC tag for tip links" aria-label="Read NFC tag" [disabled]="nfcStatus === 'reading' || nfcStatus === 'writing'">
-                                    <i class="material-icons me-1" aria-hidden="true">tap_and_play</i>
-                                    <span *ngIf="nfcStatus !== 'reading'">Read NFC Tag</span>
-                                    <span *ngIf="nfcStatus === 'reading'">Scanning...</span>
+                                <i class="material-icons me-1" aria-hidden="true">tap_and_play</i>
+                                <span *ngIf="nfcStatus !== 'reading'">Read NFC Tag</span>
+                                <span *ngIf="nfcStatus === 'reading'">Scanning...</span>
                             </button>
                         </div>
 
@@ -70,63 +50,146 @@
                         </div>
 
                         <!-- NFC Status Display -->
-                        <div *ngIf="nfcMessage" class="mt-3 p-3 rounded" 
+                        <div *ngIf="nfcMessage" class="mt-3 p-3 rounded"
                              [ngClass]="{
                                'alert-info': nfcStatus === 'reading' || nfcStatus === 'writing',
                                'alert-success': nfcStatus === 'success',
                                'alert-warning': nfcStatus === 'error'
                              }">
                             <div class="d-flex align-items-center">
-                                <i class="material-icons me-2" 
+                                <i class="material-icons me-2"
                                    *ngIf="nfcStatus === 'reading' || nfcStatus === 'writing'">hourglass_empty</i>
-                                <i class="material-icons me-2" 
+                                <i class="material-icons me-2"
                                    *ngIf="nfcStatus === 'success'">check_circle</i>
-                                <i class="material-icons me-2" 
+                                <i class="material-icons me-2"
                                    *ngIf="nfcStatus === 'error'">error</i>
                                 <span>{{nfcMessage}}</span>
                             </div>
                         </div>
-                        
-                    </div>
-                </div>
-                
-                <div id="exportPdf" #exportPdf>    
-                    <div class="d-flex justify-content-center pt-3">
-                        <img src="../../assets/images/izinga-logo.png" width="160">
-                    </div>
-
-                    <div class="h2 d-flex justify-content-center pt-3">
-                    {{isStoreAdmin? 'Scan To Pay': 'TIP ME'}}
-                    </div>
-                    <div class="qrcodeImage d-flex justify-content-center pt-1">
-                        <qrcode
-                        [qrdata]="'https://tips.izinga.co.za/tip?messengerId='+ userProfile.id"
-                        [allowEmptyString]="true"
-                        [ariaLabel]="'QR Code image with the following content...'"
-                        [cssClass]="'center'"
-                        [colorDark]="'#000000'"
-                        [colorLight]="'#ffffff'"
-                        [elementType]="'canvas'"
-                        [errorCorrectionLevel]="'M'"
-                        [imageSrc]="'./assets/images/izinga-short.png'"
-                        [imageHeight]="55"
-                        [imageWidth]="55"
-                        [margin]="2"
-                        [scale]="1"
-                        [title]="'A custom title attribute'"
-                        [width]="300">
-                        </qrcode>
-                    </div>
-
-                    <div class="d-flex justify-content-center h4 text-capitalize pb-5">
-                        {{!isStoreAdmin ? userProfile.name: ''}}
                     </div>
                 </div>
 
-                <div class="btn btn-lg btn-block bg-dark mt-3 mb-3 shadow-sm" (click)="downloadPdf()">
+                <!-- ───────────── DARK / LIGHT THEME TOGGLE ───────────── -->
+                <!--
+                  Placed above the card. Keyboard-accessible: both buttons have
+                  aria-pressed, and the button group has an aria-label.
+                  BS4-compatible classes only (no me-*, gap-*, fw-bold).
+                -->
+                <div class="d-flex justify-content-center" style="margin-bottom: 12px;">
+                    <div class="btn-group" role="group" aria-label="Card design theme">
+                        <button type="button"
+                                class="btn"
+                                [class.btn-dark]="cardTheme === 'dark'"
+                                [class.btn-outline-dark]="cardTheme !== 'dark'"
+                                [attr.aria-pressed]="cardTheme === 'dark'"
+                                (click)="cardTheme = 'dark'">
+                            Dark
+                        </button>
+                        <button type="button"
+                                class="btn"
+                                [class.btn-dark]="cardTheme === 'light'"
+                                [class.btn-outline-dark]="cardTheme !== 'light'"
+                                [attr.aria-pressed]="cardTheme === 'light'"
+                                (click)="cardTheme = 'light'">
+                            Light
+                        </button>
+                    </div>
+                </div>
+
+                <!-- ───────────── CARD (D1 dark | D5 light) ───────────── -->
+                <!--
+                  .izinga-card-outer reserves the visual height for the scaled card.
+                  The inner artboard div is kept at its natural 432 × 685 px; a CSS
+                  transform scales it down on viewports narrower than 432 px.
+                  The #exportPdf ref is used by html2canvas; the transform is stripped
+                  before capture so the canvas resolves at the native artboard size.
+                -->
+                <div class="izinga-card-outer d-flex justify-content-center"
+                     [style.height.px]="cardContainerHeight">
+                    <div id="exportPdf" #exportPdf
+                         class="izinga-card"
+                         [class.izinga-card-d1]="cardTheme === 'dark'"
+                         [class.izinga-card-d5]="cardTheme === 'light'"
+                         [style.transform]="'scale(' + cardScale + ')'"
+                         style="transform-origin: top center;">
+
+                        <!-- Logo — white for D1, orange for D5 -->
+                        <img [src]="cardLogoSrc"
+                             alt="iZinga"
+                             class="izinga-card-logo"
+                             [class.izinga-card-logo-d1]="cardTheme === 'dark'"
+                             [class.izinga-card-logo-d5]="cardTheme === 'light'">
+
+                        <!-- Heading — uppercase, role-driven via cardHeading getter -->
+                        <div class="izinga-card-heading">{{cardHeading}}</div>
+
+                        <!-- Accent rule — teal (D1) or coral (D5) -->
+                        <div class="izinga-card-rule"
+                             [class.izinga-card-rule-d1]="cardTheme === 'dark'"
+                             [class.izinga-card-rule-d5]="cardTheme === 'light'"></div>
+
+                        <!-- QR tile -->
+                        <div class="izinga-card-qr-tile"
+                             [class.izinga-card-qr-tile-d1]="cardTheme === 'dark'"
+                             [class.izinga-card-qr-tile-d5]="cardTheme === 'light'">
+                            <qrcode
+                                [qrdata]="'https://tips.izinga.co.za/tip?messengerId=' + userProfile.id"
+                                [allowEmptyString]="true"
+                                [ariaLabel]="'QR code for ' + userProfile.name"
+                                [cssClass]="'center'"
+                                [colorDark]="'#000000'"
+                                [colorLight]="'#ffffff'"
+                                [elementType]="'canvas'"
+                                [errorCorrectionLevel]="'M'"
+                                [imageSrc]="'./assets/images/izinga-short.png'"
+                                [imageHeight]="55"
+                                [imageWidth]="55"
+                                [margin]="2"
+                                [scale]="1"
+                                [title]="'iZinga payment QR code'"
+                                [width]="272">
+                            </qrcode>
+                        </div>
+
+                        <!-- Flexible spacer pushes name box and footer to the bottom -->
+                        <div style="flex: 1; min-height: 8px;"></div>
+
+                        <!-- Name / code box — shows userProfile.name for all roles.
+                             Uses Catamaran 700 (not monospace) so long names stay legible.
+                             Overflow is handled with text-overflow: ellipsis (see CSS). -->
+                        <div class="izinga-card-name-box"
+                             [class.izinga-card-name-box-d1]="cardTheme === 'dark'"
+                             [class.izinga-card-name-box-d5]="cardTheme === 'light'">
+                            <div class="izinga-card-name"
+                                 [class.izinga-card-name-d1]="cardTheme === 'dark'"
+                                 [class.izinga-card-name-d5]="cardTheme === 'light'">
+                                {{userProfile.name}}
+                            </div>
+                        </div>
+
+                        <!-- Footer domain -->
+                        <div class="izinga-card-footer"
+                             [class.izinga-card-footer-d1]="cardTheme === 'dark'"
+                             [class.izinga-card-footer-d5]="cardTheme === 'light'">
+                            www.izinga.co.za
+                        </div>
+
+                        <!-- Three-colour bottom stripe — coral | teal | gold -->
+                        <div class="izinga-card-stripe">
+                            <div></div>
+                            <div></div>
+                            <div></div>
+                        </div>
+
+                    </div><!-- /izinga-card -->
+                </div><!-- /izinga-card-outer -->
+
+                <!-- ───────────── DOWNLOAD BUTTON ───────────── -->
+                <div class="btn btn-lg btn-block btn-dark mt-3 mb-3 shadow-sm" (click)="downloadPdf()">
                     Download As PDF
                 </div>
 
+                <!-- ───────────── PROFILE FIELDS (unchanged) ───────────── -->
                 <div class="row">
                     <div class="col-md-6 mb-3">
                         <label for="firstName">First name</label>
@@ -164,6 +227,7 @@
                             placeholder="Durban">
                     </div>
                 </div>
+
             </form>
         </div>
     </div>
