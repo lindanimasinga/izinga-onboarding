@@ -46,7 +46,7 @@
 }
 .izinga-card-logo-d1 {
   width: 110px;
-  height: 37px;
+  height: 43px; /* 904×352 native → 2.568:1 → 110/2.568 ≈ 43 px */
   margin-bottom: 20px;
 }
 .izinga-card-logo-d5 {
@@ -170,6 +170,23 @@
   font-size: 17px;
   font-weight: 400;
   margin-bottom: 4px;
+}
+
+/* ── Trust line (D1 dark only) ──
+   "Secure card payment via iZinga Pay" sits directly above www.izinga.co.za.
+   At 20px artboard size this renders at ≈ 7pt in the ISO ID-1 PDF — the
+   minimum legible size for dark-background print (spec: 7pt dark minimum).
+   D5 does not carry this line. ── */
+.izinga-card-trust-line {
+  font-family: 'Catamaran', Calibri, sans-serif;
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  text-align: center;
+  color: #888888;
+  flex-shrink: 0;
+  margin-bottom: 2px;
+  line-height: 1.4;
 }
 
 /* ── Three-colour bottom stripe: coral | teal | gold ── */

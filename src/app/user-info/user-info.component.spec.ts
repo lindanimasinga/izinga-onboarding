@@ -117,9 +117,9 @@ describe('UserInfoComponent', () => {
   // ── cardHeading getter (REQ-B-03) ─────────────────────────────────────────
 
   describe('cardHeading getter', () => {
-    it('returns TIP ME (uppercase) for a MESSENGER user', () => {
+    it('returns TAP TO PAY (uppercase) for a MESSENGER/driver user', () => {
       // Default fixture uses messengerProfile
-      expect(component.cardHeading).toBe('TIP ME');
+      expect(component.cardHeading).toBe('TAP TO PAY');
     });
 
     it('returns SCAN TO PAY (uppercase) for a STORE_ADMIN user', () => {
@@ -195,8 +195,9 @@ describe('UserInfoComponent', () => {
       // Keep a reference so individual tests can inspect the spy without re-spying.
       fontsSpy = spyOn<any>(component, 'waitForFonts').and.resolveTo(undefined);
 
-      // Stub buildAndSavePdf so tests do not invoke real jsPDF PNG processing
-      spyOn<any>(component, 'buildAndSavePdf').and.returnValue(undefined);
+      // Stub buildAndSavePdf so tests do not invoke real jsPDF PNG processing.
+      // resolveTo(undefined) matches the method's Promise<void> return type.
+      spyOn<any>(component, 'buildAndSavePdf').and.resolveTo(undefined);
     });
 
     it('calls captureCardCanvas with the card element', fakeAsync(async () => {

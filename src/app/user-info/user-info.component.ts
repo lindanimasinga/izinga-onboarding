@@ -4,8 +4,7 @@ import { IzingaOrderManagementService } from '../service/izinga-order-management
 import { UserProfile } from '../model/userProfile';
 import { catchError, of, throwError } from 'rxjs';
 import { environment } from 'src/environments/environment';
-import jsPDF, { jsPDFOptions } from 'jspdf';
-import html2canvas from 'html2canvas';
+import type { jsPDFOptions } from 'jspdf';
 import { StoreProfile } from '../model/storeProfile';
 import { StorageService } from '../service/storage-service.service';
 
@@ -83,11 +82,10 @@ export class UserInfoComponent implements AfterViewInit {
 
   /**
    * Card heading for the current user role, uppercase.
-   * Store admins: 'SCAN TO PAY'. All other roles: 'TIP ME'.
-   * Decision 2: change the return value for MESSENGER/CUSTOMER to 'SCAN TO PAY' here (one-line edit).
+   * Store admins: 'SCAN TO PAY'. All other roles (drivers/messengers): 'TAP TO PAY'.
    */
   get cardHeading(): string {
-    return this.isStoreAdmin ? 'SCAN TO PAY' : 'TIP ME';
+    return this.isStoreAdmin ? 'SCAN TO PAY' : 'TAP TO PAY';
   }
 
   /** Logo asset path for the current card theme. */
@@ -156,7 +154,7 @@ export class UserInfoComponent implements AfterViewInit {
 
     try {
       const canvas = await this.captureCardCanvas(card);
-      this.buildAndSavePdf(canvas, `iZinga_Card_${this.userProfile?.name}_${this.userProfile?.mobileNumber}.pdf`);
+      await this.buildAndSavePdf(canvas, `iZinga_Card_${this.userProfile?.name}_${this.userProfile?.mobileNumber}.pdf`);
     } finally {
       // Always restore the visual scale, even if capture fails.
       card.style.transform = prevTransform;
@@ -166,8 +164,11 @@ export class UserInfoComponent implements AfterViewInit {
   /**
    * Wraps html2canvas to allow easy mocking in unit tests.
    * Captures the card at 2× scale for crisp PDF output.
+   * html2canvas is loaded via dynamic import so it is code-split from the
+   * initial bundle and does not trigger the production budget error.
    */
-  protected captureCardCanvas(card: HTMLElement): Promise<HTMLCanvasElement> {
+  protected async captureCardCanvas(card: HTMLElement): Promise<HTMLCanvasElement> {
+    const html2canvas = (await import('html2canvas')).default;
     return html2canvas(card, {
       scale: 2,
       useCORS: true,
@@ -191,8 +192,11 @@ export class UserInfoComponent implements AfterViewInit {
    * places the canvas image, and saves the file.
    * Extracted as a protected method so unit tests can spy on it without
    * needing to intercept jsPDF's minified prototype methods.
+   * jsPDF is loaded via dynamic import so it is code-split from the
+   * initial bundle and does not trigger the production budget error.
    */
-  protected buildAndSavePdf(canvas: HTMLCanvasElement, filename: string): void {
+  protected async buildAndSavePdf(canvas: HTMLCanvasElement, filename: string): Promise<void> {
+    const { default: jsPDF } = await import('jspdf');
     const pdfOptions: jsPDFOptions = {
       orientation: 'portrait',
       unit: 'mm',
@@ -248,10 +252,10 @@ export class UserInfoComponent implements AfterViewInit {
   shareTip() {
     const tipLink = `https://tips.izinga.co.za/tip?messengerId=${this.userProfile?.id}`;
     const shareData = {
-      title: this.isStoreAdmin ? 'Scan To Pay' : 'Tip Me',
+      title: this.isStoreAdmin ? 'Scan To Pay' : 'Tap to Pay',
       text: this.isStoreAdmin
         ? 'Scan this QR code to pay'
-        : `Send a tip to ${this.userProfile?.name}`,
+        : `Tap to pay ${this.userProfile?.name}`,
       url: tipLink
     };
 
