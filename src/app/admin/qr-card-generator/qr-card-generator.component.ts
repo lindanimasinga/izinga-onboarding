@@ -30,6 +30,7 @@ export class QrCardGeneratorComponent {
 
   batchSize: number | null = null;
   theme: QrCardTheme = 'DARK';
+  cardHeading: string = '';
 
   isLoading = false;
   successMessage = '';
@@ -64,8 +65,9 @@ export class QrCardGeneratorComponent {
 
     const batchSize = Number(this.batchSize);
     const theme = this.theme;
+    const trimmedHeading = this.cardHeading.trim();
 
-    this.qrCardService.generateCards(batchSize, theme).subscribe({
+    this.qrCardService.generateCards(batchSize, theme, trimmedHeading || undefined).subscribe({
       next: (blob: Blob) => {
         this.isLoading = false;
         this.triggerDownload(blob, batchSize, theme);
