@@ -41,6 +41,7 @@ import { ReconDashboardComponent } from './admin/recon-dashboard/recon-dashboard
 import { ReconComponent } from './admin/recon/recon.component';
 import { PayoutOrdersComponent as ReconPayoutOrdersComponent } from './admin/recon/payout-orders/payout-orders.component';
 import { AdminRoleGuard } from './guards/admin-role.guard';
+import { QrCardGeneratorComponent } from './admin/qr-card-generator/qr-card-generator.component';
 import { PostIcaTrainingComponent } from './post-ica-training/post-ica-training.component';
 import { TierSelectionComponent } from './tier-selection/tier-selection.component';
 import { TierSelectedGuard } from './guards/tier-selected.guard';
@@ -50,7 +51,7 @@ import { SubscriptionSuccessComponent } from './subscription-success/subscriptio
 import { SubscriptionCancelComponent } from './subscription-cancel/subscription-cancel.component';
 import { StoreInviteComponent } from './store-invite/store-invite.component';
 
-const routes: Routes = [
+export const appRoutes: Routes = [
   { path: '', component: WelcomeSelectionComponent},
   { path: 'privacy-policy', component: PrivacyPolicyComponent },
   { path: 'ambassador/qr', component: AmbassadorQrComponent },
@@ -91,10 +92,12 @@ const routes: Routes = [
       { path: 'store-invite', component: StoreInviteComponent }
     ]},
   // Admin recon routes — #65. Guarded by AdminRoleGuard (requires ADMIN role).
+  // /admin/cards — QR tip card generator.
   { path: 'admin', children: [
     { path: 'recon', component: ReconDashboardComponent, canActivate: [AdminRoleGuard] },
     { path: 'recon/detail', component: ReconComponent, canActivate: [AdminRoleGuard] },
-    { path: 'recon/payout', component: ReconPayoutOrdersComponent, canActivate: [AdminRoleGuard] }
+    { path: 'recon/payout', component: ReconPayoutOrdersComponent, canActivate: [AdminRoleGuard] },
+    { path: 'cards', component: QrCardGeneratorComponent, canActivate: [AdminRoleGuard] }
   ]},
   { path: 'business',
     children : [
@@ -148,7 +151,7 @@ const routes: Routes = [
 ];
 
 @NgModule({
-  imports: [RouterModule.forRoot(routes)],
+  imports: [RouterModule.forRoot(appRoutes)],
   exports: [RouterModule]
 })
 export class AppRoutingModule { }
