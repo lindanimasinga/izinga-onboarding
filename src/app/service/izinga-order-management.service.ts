@@ -383,18 +383,21 @@ export class IzingaOrderManagementService {
     );
   }
 
-  linkCard(userProfile: UserProfile, cardId: string) : Observable<UserCardLink> {
-    var userCardLink = {
-      "userId": userProfile.id,
-      "linkCode": cardId.toUpperCase()
-    }
-
-    return this.http
-        .post<UserCardLink>(`${environment.izingaUrl}/linkCode`, userCardLink, {headers: this.headers})
-        .pipe(
-          catchError((error: HttpErrorResponse) => {
-            return throwError(error)
-          }))
+  // SEC-LC-01 / ijudi-api v1.20.0: POST /linkCode is now auth-gated.
+  // Firebase JWT Bearer token required so only the account holder can bind a tip card.
+  // Pattern follows BREACH-2026-002 — identical to updateCustomer() / deleteUser() above.
+  linkCard(userProfile: UserProfile, cardId: string): Observable<UserCardLink> {
+    const userCardLink = {
+      'userId': userProfile.id,
+      'linkCode': cardId.toUpperCase()
+    };
+    return this.firebaseService.getFirebaseIdToken().pipe(
+      switchMap(token => {
+        const headers = new HttpHeaders({ ...this.headers, 'Authorization': `Bearer ${token}` });
+        return this.http.post<UserCardLink>(`${environment.izingaUrl}/linkCode`, userCardLink, { headers });
+      }),
+      catchError((error: HttpErrorResponse) => throwError(error))
+    );
   }
 
   getCustomerByPhoneNumber(mobileNumber: string): Observable<UserProfile> {

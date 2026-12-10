@@ -10,6 +10,7 @@ import { StorageService } from '../service/storage-service.service';
 import { AnalyticsService } from '../service/analytics.service';
 import { BankConfig } from '../model/bank-config';
 import { FixedBarService } from '../service/fixed-bar.service';
+import { UserCardLink } from '../model/user-card-link';
 
 @Component({
   selector: 'app-user-update',
@@ -252,15 +253,29 @@ export class UserUpdateComponent implements OnDestroy {
       this.storageService.userProfile = resp;
       console.log(`customer ${this.userProfile.id} created or updated`)
       this.storageService.ambassadorRef = null;
-      if (this.cardId) {
-        this.linkCode()
-      }
-      const firstName = (resp.name || this.userProfile.name || 'there').split(' ')[0]
+      const firstName = (resp.name || this.userProfile.name || 'there').split(' ')[0];
       this.analytics.logEvent('profile_created', { role: this.userProfile.role });
-      this.router.navigate(['../signup-welcome', resp.id], {
+      const doNavigateCreate = () => this.router.navigate(['../signup-welcome', resp.id], {
         relativeTo: this.route,
         queryParams: { name: firstName }
-      })
+      });
+      if (this.cardId) {
+        // SEC-LC-01: wait for card link before navigating; show error on failure without navigating.
+        this.linkCode().subscribe({
+          next: () => {
+            console.log(`customer ${this.userProfile.id} has linked the code ${this.cardId}`);
+            doNavigateCreate();
+          },
+          error: (linkError) => {
+            const code = this.cardId?.toUpperCase();
+            this.submitErrorMessage = linkError?.status === 400
+              ? `Your profile was saved, but card ${code} is already linked to another account.`
+              : `Your profile was saved, but we couldn't link card ${code}. Check the code and try again.`;
+          }
+        });
+      } else {
+        doNavigateCreate();
+      }
     }, error => {
       console.error(error);
       this.submitErrorMessage = error?.error?.error
@@ -348,9 +363,6 @@ export class UserUpdateComponent implements OnDestroy {
       // which caused the generic consumer terms to render instead of the Merchant ICA.
       this.storageService.userProfile = resp;
       console.log(`customer ${this.userProfile.id} created or updated`)
-      if (this.cardId) {
-        this.linkCode()
-      }
       this.analytics.logEvent('profile_updated', { role: this.userProfile.role });
 
       // STORE_ADMIN users who have never selected a tier and have no existing store are
@@ -363,10 +375,30 @@ export class UserUpdateComponent implements OnDestroy {
         !resp.storeId &&
         !this.storageService.selectedTier;
 
-      if (needsTierSelection) {
-        this.router.navigate(['../tier-select', resp.id], { relativeTo: this.route });
+      const doNavigateUpdate = () => {
+        if (needsTierSelection) {
+          this.router.navigate(['../tier-select', resp.id], { relativeTo: this.route });
+        } else {
+          this.router.navigate(['../info'], { relativeTo: this.route });
+        }
+      };
+
+      if (this.cardId) {
+        // SEC-LC-01: wait for card link before navigating; show error on failure without navigating.
+        this.linkCode().subscribe({
+          next: () => {
+            console.log(`customer ${this.userProfile.id} has linked the code ${this.cardId}`);
+            doNavigateUpdate();
+          },
+          error: (linkError) => {
+            const code = this.cardId?.toUpperCase();
+            this.submitErrorMessage = linkError?.status === 400
+              ? `Your profile was saved, but card ${code} is already linked to another account.`
+              : `Your profile was saved, but we couldn't link card ${code}. Check the code and try again.`;
+          }
+        });
       } else {
-        this.router.navigate(['../info'], { relativeTo: this.route });
+        doNavigateUpdate();
       }
     }, error => {
       console.error(error);
@@ -481,14 +513,12 @@ export class UserUpdateComponent implements OnDestroy {
     this.userProfile.bank.phone = this.userProfile.bank.phone || this.userProfile.mobileNumber || '';
   }
 
-  linkCode() {
-    this.syncAddressCoordinates()
-    this.userProfile.description = this.roleDescription
-    console.log(`creating customer ${this.userProfile.id} ${this.userProfile.address} ${this.userProfile.description}`)
-
-    this.izingaOrderManager.linkCard(this.userProfile, this.cardId!!).subscribe(resp => {
-      console.log(`customer ${this.userProfile.id} has linked the code ${this.cardId}`)
-    }, error => console.error(error))
+  // SEC-LC-01: returns the Observable so callers can await success/error before navigating.
+  private linkCode(): Observable<UserCardLink> {
+    this.syncAddressCoordinates();
+    this.userProfile.description = this.roleDescription;
+    console.log(`creating customer ${this.userProfile.id} ${this.userProfile.address} ${this.userProfile.description}`);
+    return this.izingaOrderManager.linkCard(this.userProfile, this.cardId!);
   }
 
   logout() {

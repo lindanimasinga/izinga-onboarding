@@ -1114,3 +1114,192 @@ describe('UserUpdateComponent — UX review fixes (UU-1 UU-2 UU-3 UU-4 UU-5 UU-7
     expect(cellInput.type).toBe('tel');
   });
 });
+
+// ---------------------------------------------------------------------------
+// SEC-LC-01 — linkCard() error handling and navigation gating
+//
+// TC-LC-01  createCustomer() — link success → navigates to signup-welcome
+// TC-LC-02  createCustomer() — link failure (non-400) → sets error, no navigate
+// TC-LC-03  createCustomer() — link failure HTTP 400 → sets "already linked" error, no navigate
+// TC-LC-04  createCustomer() — no cardId → no link call, navigates directly
+// TC-LC-05  updateCustomer() — link success → navigates normally
+// TC-LC-06  updateCustomer() — link failure → sets error, no navigate
+// TC-LC-07  updateCustomer() — no cardId → no link call, navigates directly
+// ---------------------------------------------------------------------------
+describe('UserUpdateComponent — SEC-LC-01 linkCode() error handling', () => {
+  let component: UserUpdateComponent;
+  let fixture: ComponentFixture<UserUpdateComponent>;
+  let mockOrderService: jasmine.SpyObj<IzingaOrderManagementService>;
+  let mockStorage: any;
+  let router: Router;
+
+  beforeEach(async () => {
+    mockOrderService = jasmine.createSpyObj('IzingaOrderManagementService', [
+      'getCustomerByPhoneNumber',
+      'registerCustomer',
+      'updateCustomer',
+      'getUserConfig',
+      'getBankConfigs',
+      'uploadFile',
+      'linkCard'
+    ]);
+    mockStorage = {
+      phoneNumber: '+27820000000',
+      userProfile: undefined,
+      selectedTier: null,
+      ambassadorRef: null,
+      logout: jasmine.createSpy('logout')
+    };
+    const mockAnalytics = jasmine.createSpyObj('AnalyticsService', ['logScreenView', 'logEvent']);
+
+    mockOrderService.getCustomerByPhoneNumber.and.returnValue(of(buildUser()));
+    mockOrderService.getUserConfig.and.returnValue(of([]));
+    mockOrderService.getBankConfigs.and.returnValue(of([]));
+
+    await TestBed.configureTestingModule({
+      imports: [RouterTestingModule, FormsModule],
+      declarations: [UserUpdateComponent],
+      schemas: [NO_ERRORS_SCHEMA],
+      providers: [
+        { provide: IzingaOrderManagementService, useValue: mockOrderService },
+        { provide: StorageService, useValue: mockStorage },
+        { provide: AnalyticsService, useValue: mockAnalytics },
+        { provide: ActivatedRoute, useValue: { snapshot: {}, params: of({}) } }
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(UserUpdateComponent);
+    component = fixture.componentInstance;
+    router = TestBed.inject(Router);
+    fixture.detectChanges();
+    component.roleDescription = 'Bike Delivery Driver';
+    component.profilePictureUploaded = true;
+  });
+
+  afterEach(() => TestBed.resetTestingModule());
+
+  // TC-LC-01: createCustomer() — link success → navigates to signup-welcome
+  it('TC-LC-01: createCustomer() navigates to signup-welcome after a successful linkCard call', fakeAsync(() => {
+    (component as any).cardId = 'CODE01';
+    (component as any).hasTipCard = true;
+    const registeredUser = buildUser({ id: 'u-lc-01', name: 'Link User' });
+    mockOrderService.registerCustomer.and.returnValue(of(registeredUser));
+    mockOrderService.linkCard.and.returnValue(of({ userId: 'u-lc-01', linkCode: 'CODE01' }));
+    const navigateSpy = spyOn(router, 'navigate');
+
+    component.createCustomer();
+    tick();
+
+    expect(mockOrderService.linkCard).toHaveBeenCalledOnceWith(
+      jasmine.anything(), 'CODE01'
+    );
+    expect(navigateSpy).toHaveBeenCalledOnceWith(
+      jasmine.arrayContaining(['../signup-welcome', 'u-lc-01']),
+      jasmine.anything()
+    );
+    expect(component.submitErrorMessage).toBeUndefined();
+  }));
+
+  // TC-LC-02: createCustomer() — link failure (non-400) → sets error, no navigate
+  it('TC-LC-02: createCustomer() sets submitErrorMessage and does not navigate when linkCard fails (non-400)', fakeAsync(() => {
+    (component as any).cardId = 'CODE02';
+    (component as any).hasTipCard = true;
+    const registeredUser = buildUser({ id: 'u-lc-02', name: 'Link Fail' });
+    mockOrderService.registerCustomer.and.returnValue(of(registeredUser));
+    mockOrderService.linkCard.and.returnValue(throwError(() => ({ status: 500 })));
+    const navigateSpy = spyOn(router, 'navigate');
+
+    component.createCustomer();
+    tick();
+
+    expect(component.submitErrorMessage).toBeTruthy();
+    expect(component.submitErrorMessage).toContain('CODE02');
+    expect(component.submitErrorMessage).toContain('profile was saved');
+    expect(navigateSpy).not.toHaveBeenCalled();
+  }));
+
+  // TC-LC-03: createCustomer() — HTTP 400 → "already linked" message, no navigate
+  it('TC-LC-03: createCustomer() shows "already linked" message on HTTP 400 and does not navigate', fakeAsync(() => {
+    (component as any).cardId = 'CODE03';
+    (component as any).hasTipCard = true;
+    const registeredUser = buildUser({ id: 'u-lc-03', name: 'Already Linked' });
+    mockOrderService.registerCustomer.and.returnValue(of(registeredUser));
+    mockOrderService.linkCard.and.returnValue(throwError(() => ({ status: 400 })));
+    const navigateSpy = spyOn(router, 'navigate');
+
+    component.createCustomer();
+    tick();
+
+    expect(component.submitErrorMessage).toBeTruthy();
+    expect(component.submitErrorMessage).toContain('already linked');
+    expect(navigateSpy).not.toHaveBeenCalled();
+  }));
+
+  // TC-LC-04: createCustomer() — no cardId → no linkCard call, navigates directly
+  it('TC-LC-04: createCustomer() does not call linkCard and navigates directly when no cardId is set', fakeAsync(() => {
+    // cardId is not set — hasTipCard = false by default after beforeEach
+    const registeredUser = buildUser({ id: 'u-lc-04', name: 'No Card' });
+    mockOrderService.registerCustomer.and.returnValue(of(registeredUser));
+    const navigateSpy = spyOn(router, 'navigate');
+
+    component.createCustomer();
+    tick();
+
+    expect(mockOrderService.linkCard).not.toHaveBeenCalled();
+    expect(navigateSpy).toHaveBeenCalled();
+    expect(component.submitErrorMessage).toBeUndefined();
+  }));
+
+  // TC-LC-05: updateCustomer() — link success → navigates normally
+  it('TC-LC-05: updateCustomer() navigates after a successful linkCard call', fakeAsync(() => {
+    (component as any).userProfile = buildUser({ id: 'u-lc-05', role: UserProfile.RoleEnum.MESSENGER });
+    (component as any).cardId = 'CODE05';
+    const updatedUser = buildUser({ id: 'u-lc-05', role: UserProfile.RoleEnum.MESSENGER });
+    mockOrderService.updateCustomer.and.returnValue(of(updatedUser));
+    mockOrderService.linkCard.and.returnValue(of({ userId: 'u-lc-05', linkCode: 'CODE05' }));
+    const navigateSpy = spyOn(router, 'navigate');
+
+    component.updateCustomer();
+    tick();
+
+    expect(mockOrderService.linkCard).toHaveBeenCalledOnceWith(
+      jasmine.anything(), 'CODE05'
+    );
+    expect(navigateSpy).toHaveBeenCalled();
+    expect(component.submitErrorMessage).toBeUndefined();
+  }));
+
+  // TC-LC-06: updateCustomer() — link failure → sets error, no navigate
+  it('TC-LC-06: updateCustomer() sets submitErrorMessage and does not navigate when linkCard fails', fakeAsync(() => {
+    (component as any).userProfile = buildUser({ id: 'u-lc-06', role: UserProfile.RoleEnum.MESSENGER });
+    (component as any).cardId = 'CODE06';
+    const updatedUser = buildUser({ id: 'u-lc-06', role: UserProfile.RoleEnum.MESSENGER });
+    mockOrderService.updateCustomer.and.returnValue(of(updatedUser));
+    mockOrderService.linkCard.and.returnValue(throwError(() => ({ status: 403 })));
+    const navigateSpy = spyOn(router, 'navigate');
+
+    component.updateCustomer();
+    tick();
+
+    expect(component.submitErrorMessage).toBeTruthy();
+    expect(component.submitErrorMessage).toContain('CODE06');
+    expect(component.submitErrorMessage).toContain('profile was saved');
+    expect(navigateSpy).not.toHaveBeenCalled();
+  }));
+
+  // TC-LC-07: updateCustomer() — no cardId → no linkCard call, navigates directly
+  it('TC-LC-07: updateCustomer() does not call linkCard and navigates directly when no cardId is set', fakeAsync(() => {
+    (component as any).userProfile = buildUser({ id: 'u-lc-07', role: UserProfile.RoleEnum.MESSENGER });
+    // cardId is not set — no hasTipCard
+    const updatedUser = buildUser({ id: 'u-lc-07', role: UserProfile.RoleEnum.MESSENGER });
+    mockOrderService.updateCustomer.and.returnValue(of(updatedUser));
+    const navigateSpy = spyOn(router, 'navigate');
+
+    component.updateCustomer();
+    tick();
+
+    expect(mockOrderService.linkCard).not.toHaveBeenCalled();
+    expect(navigateSpy).toHaveBeenCalled();
+    expect(component.submitErrorMessage).toBeUndefined();
+  }));
+});
