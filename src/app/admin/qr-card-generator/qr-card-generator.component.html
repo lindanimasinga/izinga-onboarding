@@ -58,6 +58,23 @@
           </select>
         </div>
 
+        <!-- Card heading field -->
+        <div class="mb-3">
+          <label for="cardHeading" class="form-label">Card heading</label>
+          <input
+            id="cardHeading"
+            name="cardHeading"
+            type="text"
+            class="form-control"
+            [(ngModel)]="cardHeading"
+            maxlength="16"
+            [disabled]="isLoading"
+            aria-describedby="cardHeadingHelp"
+            placeholder='e.g. RIDE TODAY'
+          />
+          <div id="cardHeadingHelp" class="form-text text-muted">Leave blank to use the default heading "SCAN TO TIP".</div>
+        </div>
+
         <!-- Generate button -->
         <button
           type="submit"

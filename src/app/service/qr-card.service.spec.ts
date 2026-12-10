@@ -185,4 +185,63 @@ describe('QrCardService', () => {
     const req = httpMock.expectOne(r => r.url.includes('generateQRCodes'));
     req.flush(new Blob(), { status: 500, statusText: 'Internal Server Error' });
   });
+
+  // ---------------------------------------------------------------------------
+  // heading parameter — PO addendum 2026-12-10
+  // ---------------------------------------------------------------------------
+
+  it('(1) heading "RIDE TODAY" is included in params', () => {
+    service.generateCards(5, 'DARK', 'RIDE TODAY').subscribe();
+
+    const req = httpMock.expectOne(r =>
+      r.url.includes('generateQRCodes') &&
+      r.params.get('heading') === 'RIDE TODAY'
+    );
+    expect(req.request.method).toBe('GET');
+    req.flush(new Blob());
+  });
+
+  it('(2) empty string heading → no heading key in params', () => {
+    service.generateCards(5, 'DARK', '').subscribe();
+
+    const req = httpMock.expectOne(r => r.url.includes('generateQRCodes'));
+    expect(req.request.params.has('heading')).toBeFalse();
+    req.flush(new Blob());
+  });
+
+  it('(3) whitespace-only heading → no heading key in params', () => {
+    service.generateCards(5, 'DARK', '   ').subscribe();
+
+    const req = httpMock.expectOne(r => r.url.includes('generateQRCodes'));
+    expect(req.request.params.has('heading')).toBeFalse();
+    req.flush(new Blob());
+  });
+
+  it('(4) undefined heading → no heading key in params', () => {
+    service.generateCards(5, 'DARK', undefined).subscribe();
+
+    const req = httpMock.expectOne(r => r.url.includes('generateQRCodes'));
+    expect(req.request.params.has('heading')).toBeFalse();
+    req.flush(new Blob());
+  });
+
+  it('(5) surrounding whitespace is trimmed before sending', () => {
+    service.generateCards(5, 'DARK', '  HELLO  ').subscribe();
+
+    const req = httpMock.expectOne(r =>
+      r.url.includes('generateQRCodes') &&
+      r.params.get('heading') === 'HELLO'
+    );
+    req.flush(new Blob());
+  });
+
+  it('(6) heading longer than 16 chars is sliced to 16', () => {
+    service.generateCards(5, 'DARK', 'ABCDEFGHIJKLMNOPQRST').subscribe();
+
+    const req = httpMock.expectOne(r =>
+      r.url.includes('generateQRCodes') &&
+      r.params.get('heading') === 'ABCDEFGHIJKLMNOP'
+    );
+    req.flush(new Blob());
+  });
 });
