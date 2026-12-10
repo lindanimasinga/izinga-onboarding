@@ -391,4 +391,15 @@ describe('QrCardGeneratorComponent', () => {
     expect(downloadSpy).toHaveBeenCalled();
     expect(fakeAnchor.download).toBe('izinga-tip-cards-light-3.zip');
   }));
+
+  // ---------------------------------------------------------------------------
+  // Default heading helper text — PO copy change 2026-12-10
+  // ---------------------------------------------------------------------------
+
+  it('(13) #cardHeadingHelp shows the updated default heading "SCAN TO PAY"', () => {
+    fixture.detectChanges();
+    const help: HTMLElement = fixture.nativeElement.querySelector('#cardHeadingHelp');
+    expect(help).toBeTruthy();
+    expect(help.textContent).toContain('Leave blank to use the default heading "SCAN TO PAY".');
+  });
 });
