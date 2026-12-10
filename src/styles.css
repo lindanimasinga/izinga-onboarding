@@ -18,6 +18,13 @@
     color: var(--text-color);
 }
 
+/* F-02: Bootstrap 4 resets focus background to #fff; keep it on the token so dark
+   theme inputs stay on the dark card surface and light theme inputs stay on #f3f2f2. */
+.form-control:focus {
+    background-color: var(--bkg-card-color);
+    color: var(--text-color);
+}
+
 /* Bug-fix: readonly inputs inherit the card background and text colour.
    Bootstrap 4's .bg-light and .form-control[readonly] both apply !important
    backgrounds, but a compound selector beats a single class in specificity,

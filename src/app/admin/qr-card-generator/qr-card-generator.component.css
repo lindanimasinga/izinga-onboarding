@@ -18,8 +18,12 @@
   border-radius: 2px;
 }
 
-/* Inline field validation message */
+/* Inline field validation message — left accent keeps the red error signal without
+   relying on low-contrast coloured text (3.3–3.7:1 in both themes).
+   Text uses the theme text token (≥ 4.5:1) for WCAG AA compliance. */
 .qr-card-error-text {
-  color: var(--btn-red-color);
+  color: var(--text-color);
+  border-left: 3px solid var(--btn-red-color);
+  padding-left: 8px;
   font-size: 0.875rem;
 }
