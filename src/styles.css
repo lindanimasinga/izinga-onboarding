@@ -3,6 +3,15 @@
     src: url("/assets/fonts/Calibri.ttf") format("opentype");
 }
 
+/* Catamaran ExtraBold (weight 800) — OFL 1.1 — bundled locally, no CDN */
+@font-face {
+    font-family: 'Catamaran';
+    font-style: normal;
+    font-weight: 800;
+    font-display: block;
+    src: url("/assets/fonts/Catamaran-ExtraBold.woff2") format("woff2");
+}
+
 @font-face {
     font-family: Catamaran;
     src: url("/assets/fonts/Catamaran-Medium.ttf") format("opentype");
