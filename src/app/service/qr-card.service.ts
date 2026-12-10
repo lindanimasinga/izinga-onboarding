@@ -12,7 +12,7 @@
  * arrive as Blobs — callers MUST branch on HttpErrorResponse.status, not on
  * the body content.
  *
- * Do NOT add heading or izingaLogo params (PO: keep API defaults in v1).
+ * heading is now supported (PO addendum 2026-12-10); izingaLogo stays out.
  */
 
 import { Injectable } from '@angular/core';
@@ -64,18 +64,25 @@ export class QrCardService {
   //   - theme: DARK | LIGHT (optional, omitted = DARK); anything else = 400
   // ---------------------------------------------------------------------------
 
-  generateCards(batchSize: number, theme: QrCardTheme): Observable<Blob> {
+  generateCards(batchSize: number, theme: QrCardTheme, heading?: string): Observable<Blob> {
+    // Trim and cap to 16 characters (defence-in-depth; template maxlength also enforces this)
+    const trimmedHeading = (heading ?? '').trim().slice(0, 16);
+
     return this.authHeaders().pipe(
-      switchMap(headers =>
-        this.http.get(`${this.baseUrl}/generateQRCodes`, {
+      switchMap(headers => {
+        const params: Record<string, string> = {
+          batchSize: String(batchSize),
+          theme
+        };
+        if (trimmedHeading.length > 0) {
+          params['heading'] = trimmedHeading;
+        }
+        return this.http.get(`${this.baseUrl}/generateQRCodes`, {
           headers,
           responseType: 'blob',
-          params: {
-            batchSize: String(batchSize),
-            theme
-          }
-        })
-      ),
+          params
+        });
+      }),
       catchError(err => throwError(() => err))
     );
   }

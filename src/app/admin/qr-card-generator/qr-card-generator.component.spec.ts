@@ -299,4 +299,96 @@ describe('QrCardGeneratorComponent', () => {
     expect(component.errorMessage).toBe('');
     expect(component.successMessage).toBeTruthy();
   }));
+
+  // ---------------------------------------------------------------------------
+  // Card heading — PO addendum 2026-12-10
+  // ---------------------------------------------------------------------------
+
+  it('(7) formValid is true with valid batchSize and blank heading', () => {
+    component.batchSize = 5;
+    component.theme = 'DARK';
+    component.cardHeading = '';
+    expect(component.formValid).toBeTrue();
+  });
+
+  it('(8) formValid is true with a 16-character heading', () => {
+    component.batchSize = 5;
+    component.theme = 'DARK';
+    component.cardHeading = 'ABCDEFGHIJKLMNOP';
+    expect(component.formValid).toBeTrue();
+  });
+
+  it('(9) onSubmit passes the trimmed heading to the service', fakeAsync(() => {
+    qrCardServiceSpy.generateCards.and.returnValue(of(makeBlob()));
+    spyOn<any>(component, 'triggerDownload');
+
+    component.batchSize = 5;
+    component.theme = 'DARK';
+    component.cardHeading = '  RIDE TODAY  ';
+    component.onSubmit();
+    tick();
+
+    expect(qrCardServiceSpy.generateCards).toHaveBeenCalledWith(5, 'DARK', 'RIDE TODAY');
+  }));
+
+  it('(10) onSubmit passes undefined when heading is blank', fakeAsync(() => {
+    qrCardServiceSpy.generateCards.and.returnValue(of(makeBlob()));
+    spyOn<any>(component, 'triggerDownload');
+
+    component.batchSize = 5;
+    component.theme = 'DARK';
+    component.cardHeading = '';
+    component.onSubmit();
+    tick();
+
+    expect(qrCardServiceSpy.generateCards).toHaveBeenCalledWith(5, 'DARK', undefined);
+  }));
+
+  it('(10b) onSubmit passes undefined when heading is whitespace-only', fakeAsync(() => {
+    qrCardServiceSpy.generateCards.and.returnValue(of(makeBlob()));
+    spyOn<any>(component, 'triggerDownload');
+
+    component.batchSize = 5;
+    component.theme = 'DARK';
+    component.cardHeading = '   ';
+    component.onSubmit();
+    tick();
+
+    expect(qrCardServiceSpy.generateCards).toHaveBeenCalledWith(5, 'DARK', undefined);
+  }));
+
+  it('(11) cardHeading input has maxlength="16" and is disabled while loading', fakeAsync(() => {
+    component.batchSize = 5;
+    component.theme = 'DARK';
+    component.isLoading = true;
+    fixture.detectChanges();
+    tick();
+    fixture.detectChanges();
+
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('#cardHeading');
+    expect(input).toBeTruthy();
+    expect(input.getAttribute('maxlength')).toBe('16');
+    expect(input.disabled).toBeTrue();
+  }));
+
+  it('(12) filename is unchanged when a heading is set', fakeAsync(() => {
+    qrCardServiceSpy.generateCards.and.returnValue(of(makeBlob()));
+    const downloadSpy = spyOn<any>(component, 'triggerDownload').and.callThrough();
+    spyOn(URL, 'createObjectURL').and.returnValue('blob:fake');
+    spyOn(URL, 'revokeObjectURL');
+    const fakeAnchor = document.createElement('a');
+    spyOn(document, 'createElement').and.returnValue(fakeAnchor);
+    spyOn(document.body, 'appendChild');
+    spyOn(document.body, 'removeChild');
+    spyOn(fakeAnchor, 'click');
+
+    component.batchSize = 3;
+    component.theme = 'LIGHT';
+    component.cardHeading = 'RIDE TODAY';
+    component.onSubmit();
+    tick();
+
+    expect(downloadSpy).toHaveBeenCalled();
+    expect(fakeAnchor.download).toBe('izinga-tip-cards-light-3.zip');
+  }));
 });
