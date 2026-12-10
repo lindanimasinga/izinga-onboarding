@@ -1,5 +1,54 @@
 # Changelog
 
+## [1.29.0] — 2026-12-10
+
+**Release type:** Patch Release (P1 — ADMIN-only copy correction, no functional change)
+
+**Summary:** Updates the helper text below the "Card heading" field on the ADMIN-only `/admin/cards` QR card generator from `Leave blank to use the default heading "SCAN TO TIP".` to `Leave blank to use the default heading "SCAN TO PAY".`, reflecting the production backend default introduced in `ijudi-api` v1.21.0 (PR #77, commit 38f989f).
+
+### Changes
+
+- [IMPROVED] QR card generator helper text — ADMIN `/admin/cards` only (PR #77, commit 38f989f): the `#cardHeadingHelp` hint text is updated from `"SCAN TO TIP"` to `"SCAN TO PAY"` to match the backend default that has been live in `ijudi-api` v1.21.0 since 2026-12-10. No functional change — the field behaviour, validation, and service call are unchanged; only the displayed hint string is corrected.
+- [NEW] 1 new component unit spec `(13) #cardHeadingHelp shows the updated default heading "SCAN TO PAY"` — asserts the DOM element contains the corrected string. Total suite: 933 tests (1 new, 932 from v1.28.0 baseline), 0 failures.
+
+### Breaking changes
+
+None. Pure frontend copy change. No API contract, routing, data model, Firebase schema, JWT, MCP tool, or query-parameter changes.
+
+### Deployment sequence
+
+`izinga-onboarding` web deploy — standalone. `ijudi-api` v1.21.0 is already live in production (prerequisite satisfied — AC-04).
+
+### Rollback steps
+
+1. Firebase Hosting: `firebase hosting:rollback --project ijudi-d19bd` (or select release v1.28.0 in the Firebase Hosting console history for target `onboarding-izinga`).
+2. Pure frontend deploy — no database migration, no API contract change. Rolling back to v1.28.0 is safe independently and simply reverts the helper text to `"SCAN TO TIP"`; the backend continues to default to `"SCAN TO PAY"` for blank headings, which is a minor UX discrepancy but not a functional regression.
+
+### Smoke test plan
+
+1. Navigate to `/[role]/verify` as a non-admin user — OTP verification flow loads; no regression in sign-in path.
+2. Log in as an ADMIN user, navigate to `/admin/cards` — page loads; the "Card heading" text field is visible.
+3. Inspect the helper text below the "Card heading" field — expected: text reads exactly `Leave blank to use the default heading "SCAN TO PAY".`; must NOT contain `SCAN TO TIP`.
+4. Leave the "Card heading" field blank and generate a 2-card batch — expected: zip download succeeds; `heading` query parameter absent from request URL; cards render with the backend default "SCAN TO PAY".
+5. Enter `TEST PAY` in the "Card heading" field and generate — expected: zip download succeeds; request URL contains `heading=TEST+PAY` (or `heading=TEST%20PAY`).
+
+### Post-deployment monitoring
+
+- 15 min: Confirm `/admin/cards` loads in production for an ADMIN user; helper text shows `"SCAN TO PAY"`.
+- 15 min: Confirm blank-heading card generation produces cards labelled "SCAN TO PAY".
+- 1 hour: No increase in error reports from admin users.
+- 24 hours: Growth & Analytics to confirm no anomaly in admin usage patterns.
+
+### Gate citations
+
+- PO addendum: Lindani Masinga — direct authorization 2026-12-10 ("Yes, change it"); PO-APPROVED.
+- Backend prerequisite: `ijudi-api` v1.21.0 live in production (tag `1.21.0` on master `81c130b7`, deploy run https://github.com/lindanimasinga/ijudi-api/actions/runs/48623546269 succeeded); SCAN TO PAY default confirmed on rendered DARK and LIGHT cards.
+- Code Review: PASS — iZinga Code Reviewer, 2026-12-10 (933/933 tests, `ng build` dev + prod green, commit 38f989f; PR #77 comment https://github.com/lindanimasinga/izinga-onboarding/pull/77#issuecomment-7597637337).
+
+**Approved by:** Lindani Masinga — 2026-12-10
+
+---
+
 ## [1.28.0] — 2026-12-10
 
 **Release type:** Feature Release (P2 — ADMIN-only enhancement)
