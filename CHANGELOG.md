@@ -1,5 +1,75 @@
 # Changelog
 
+## [1.28.0] — 2026-12-10
+
+**Release type:** Feature Release (P2 — ADMIN-only enhancement)
+
+**Summary:** Adds an optional "Card heading" text field (max 16 characters, blank defaults to "SCAN TO TIP") to the ADMIN-only QR Tip Card Generator at `/admin/cards`, and extends `QrCardService.generateCards` with an optional `heading` argument sent as the `heading` query parameter only when non-blank (PR #76, commit 0584e2d).
+
+### Changes
+
+- [NEW] Optional card heading on QR tip card generator (PR #76, commit 0584e2d): a "Card heading" text input (`id="cardHeading"`) is added to the `/admin/cards` form between the theme selector and the Generate button. The input accepts up to 16 characters (`maxlength="16"`); the helper text reads exactly: `Leave blank to use the default heading "SCAN TO TIP".` Leading and trailing whitespace is trimmed before the blank/non-blank decision — a whitespace-only entry is treated as blank, and the `heading` query parameter is omitted entirely; a non-empty trimmed value is sent via `HttpParams`. The input is disabled while `isLoading` is true. The `formValid` guard is unchanged — the field is fully optional. Requirements REQ-01 through REQ-12 from the PO addendum 2026-12-10 are all met.
+- [NEW] `QrCardService.generateCards` optional `heading` parameter: the service gains a third optional argument `heading?: string`; it trims and slices the value to 16 characters before sending (defence-in-depth), and omits the parameter entirely when blank. The service comment is updated to document the new parameter. 6 new service unit specs added: heading sent when provided, omitted for empty string, omitted for whitespace-only, omitted for `undefined`, trimmed before send, sliced to 16 characters if over limit.
+- [NEW] 7 new component unit specs for `QrCardGeneratorComponent`: `formValid` with blank heading, `formValid` with 16-character heading, `onSubmit` passes trimmed heading, `onSubmit` passes `undefined` on blank input, `onSubmit` passes `undefined` on whitespace-only input, maxlength + disabled DOM assertion, download filename unchanged when heading is set. Total suite: 932 tests (13 new, 919 from v1.27.0 baseline), 0 failures.
+
+### Post-release backlog notes (not blocking, raised by design review 2026-12-10)
+
+1. **"Max 16 characters." helper text**: the design system review suggested an optional below-field hint (e.g. `Max 16 characters.`) to reinforce the cap visually. Not required for release; tracked for a future minor update.
+2. **App-wide `text-muted` helper contrast audit**: a broader audit of `text-muted` usages across all templates against WCAG AA contrast in both light and dark themes. Not blocking; separate backlog ticket.
+
+### Known caveats (accepted, carried forward from v1.27.0)
+
+1. **QR page LIGHT theme has no effect**: the `theme` parameter is sent to the backend but `GET /generateQRCodes` ignores it until `feature/qr-card-theme` ships in `ijudi-api`. Both LIGHT and DARK selections currently produce the same card images. This is a known, accepted limitation.
+2. Similarly, the new `heading` query parameter is accepted by production `GET /generateQRCodes` but its visual effect depends on the backend implementation. The endpoint already accepts the parameter per gate evidence.
+
+### Known issues carried forward (not part of this release)
+
+1. Firebase async auth-restore race: `firebase.service.ts:154` reads `auth.currentUser` synchronously while Firebase Auth restores its session from IndexedDB — an admin landing on a deep link during that window gets bounced to `/business/verify`. Needs its own ticket.
+2. UAT environment gap: every store in the UAT admin test account routes to `/business/tier-select/{storeId}` instead of store management. Separate gap.
+3. Minor code duplication: `new HttpHeaders({...this.headers, Authorization: ...})` is constructed in multiple methods in `izinga-order-management.service.ts`; a `buildAuthHeaders(token)` helper would converge them. Non-blocking.
+4. `ijudi-api` UAT returns HTTP 500 "Access Denied" for unauthenticated admin calls where prod returns 401 — Spring Security exception-handler config divergence, separate repo/ticket.
+
+### Breaking changes
+
+None. Pure frontend change. No API contract, routing, data model, Firebase schema, JWT, or MCP tool changes. The `heading` query parameter is additive and optional — omitting it preserves existing behaviour identically.
+
+### Deployment sequence
+
+`izinga-onboarding` web deploy — standalone. No other repo needs to deploy simultaneously.
+
+### Rollback steps
+
+1. Firebase Hosting: `firebase hosting:rollback --project ijudi-d19bd` (or select release v1.27.0 in the Firebase Hosting console history for target `onboarding-izinga`).
+2. Pure frontend deploy — no database migration, no API contract change. Rolling back to v1.27.0 is safe independently and simply removes the card heading field from the UI; the backend ignores the absence of the parameter.
+
+### Smoke test plan
+
+1. Navigate to `/indivisuals/verify` as a non-admin user — OTP verification flow completes correctly; no regression.
+2. Log in as an ADMIN user, navigate to `/admin/cards` — expected: page loads with the "Card heading" text field visible between the theme selector and the Generate button.
+3. Leave the "Card heading" field blank and generate a 2-card batch — expected: zip download succeeds; `heading` query parameter is absent from the request URL.
+4. Enter `TEST HEADING` in the "Card heading" field and generate a 2-card batch — expected: zip download succeeds; request URL contains `heading=TEST+HEADING` (or `heading=TEST%20HEADING`).
+5. Enter 17+ characters in the heading field — expected: input stops accepting characters at 16 (maxlength enforced by the browser); no validation error message shown.
+6. Navigate to `/[role]/dashboard` as ADMIN — expected: "QR Tip Cards" dashboard tile and recon-dashboard header link present; no regression from v1.27.0.
+7. Load the app as a non-ADMIN user and attempt to navigate to `/admin/cards` directly — expected: `AdminRoleGuard` redirects the user; card heading field is never shown.
+
+### Post-deployment monitoring
+
+- 15 min: Confirm `/admin/cards` loads in production for an ADMIN user; card heading field is visible and accepts input.
+- 15 min: Generate a test batch with a non-blank heading; confirm the zip downloads without error.
+- 1 hour: No increase in error reports from admin users on the QR card page.
+- 24 hours: Growth & Analytics to confirm no anomaly in admin usage patterns.
+
+### Gate citations
+
+- Feature Brief: Lindani Masinga — direct authorization 2026-12-10 ("Yes, add heading") with PO addendum; PO-APPROVED 2026-12-10 (REQ-01 through REQ-12 confirmed).
+- Code Review: PASS — iZinga Code Reviewer, 2026-12-10 (932/932 tests, `ng build` dev and prod both exit 0, no required fixes, commit 0584e2d).
+- UI/UX Test: PASS — hands-on UI test 2026-12-10 (signed in as ADMIN via WhatsApp OTP against ijudi-api develop on uat profile); all test steps passed — recorded at https://github.com/lindanimasinga/izinga-onboarding/pull/76#issuecomment-7595629613.
+- Design Review: APPROVED WITH MINOR NOTES — iZinga Design System, 2026-12-10; no required fixes; two post-release backlog notes raised (see above).
+
+**Approved by:** Lindani Masinga — 2026-12-10
+
+---
+
 ## [1.27.0] — 2026-12-10
 
 **Release type:** Feature Release (P2 — new admin capability + security fix)
