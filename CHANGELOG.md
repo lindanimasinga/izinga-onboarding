@@ -1,5 +1,76 @@
 # Changelog
 
+## [1.27.0] — 2026-12-10
+
+**Release type:** Feature Release (P2 — new admin capability + security fix)
+
+**Summary:** Sends the Firebase Bearer token when linking a QR tip card and surfaces link failures to the driver (SEC-LC-01, PR #74); adds a new ADMIN-only `/admin/cards` page that generates QR tip card batches as a zip download, with a dashboard tile and recon-dashboard header link, plus design-review fixes including a global `.form-control:focus` override for dark-theme inputs (PR #75).
+
+### Changes
+
+- [FIX] SEC-LC-01 (PR #74, commits 7bcbd1b, f966392): `linkCard()` in `IzingaOrderManagementService` now attaches a Firebase Bearer `Authorization` header (matching the pattern established in BREACH-2026-002 for `updateCustomer()` and `deleteUser()`), and trims and upper-cases the card code before dispatch. `UserUpdateComponent.linkCard()` now returns an `Observable`, and the profile form awaits the result before navigating. On link failure (any HTTP error), a `cardLinkErrorMessage` is set and navigation is blocked so the driver can correct the code and retry. HTTP 400 with the "Code already linked" body surfaces the specific "already linked to another account" message; all other errors show a generic "profile was saved, couldn't link" message. Whitespace-only card codes are treated as "no card entered". On the register path, a successful `registerCustomer()` followed by a failed `linkCard()` leaves `userExist = true`, routing a retry to `updateCustomer()` (PATCH with Firebase JWT) instead of creating a duplicate profile. 11 new Jasmine tests added: 4 service tests (header, uppercasing, token-error propagation, HTTP 400 propagation) and 7 component tests (success/failure paths for both `createCustomer` and `updateCustomer`, and the no-card bypass).
+- [NEW] QR tip card generator (PR #75, commits 85344b7, ec588a3): new ADMIN-only page `/admin/cards` guarded by `AdminRoleGuard`. Admins choose batch size (1–100) and theme (LIGHT/DARK), call `GET /generateQRCodes` via `QrCardService` with Firebase Bearer auth and `responseType: blob`, and receive a zip download of card images. A QR Tip Cards tile added to the admin section of `DashboardComponent`. A "QR Tip Cards" link added to the recon-dashboard header.
+- [IMPROVED] Global `.form-control:focus` override in `src/styles.css` (F-02, part of PR #75): overrides Bootstrap 4's `background: #fff` reset so dark-theme inputs do not bleach white on focus — applies app-wide.
+- [IMPROVED] QR card page design fixes (PR #75 commit ec588a3): back-link styling corrected (F-01) so links inherit `var(--text-color)` and are not full-width on mobile; error text uses a 3px `var(--btn-red-color)` left border instead of red text, meeting WCAG AA 4.5:1 contrast in both themes (F-03); outer container uses `izinga-form-container` to cap the form at 960 px centred (N-01).
+
+### Known caveats (accepted, not blocking)
+
+1. **QR page LIGHT theme has no effect**: the `theme` parameter is sent to the backend but `GET /generateQRCodes` ignores it until `feature/qr-card-theme` ships in `ijudi-api`. Both LIGHT and DARK selections currently produce the same card images. This is a known, accepted limitation.
+2. **`/generateQRCodes` is public server-side**: the endpoint has no server-side auth guard until `ijudi-api` `feature/qr-card-theme` ships. The route is ADMIN-only on the frontend (`AdminRoleGuard`). Lindani has accepted this risk.
+3. **No audit log for card generation**: Lindani explicitly declined an audit log for `/admin/cards` on 2026-12-10. The only gate is the ADMIN role guard.
+
+### Known issues carried forward (not part of this release)
+
+1. Firebase async auth-restore race: `firebase.service.ts:154` reads `auth.currentUser` synchronously while Firebase Auth restores its session from IndexedDB — an admin landing on a deep link during that window gets bounced to `/business/verify`. Needs its own ticket.
+2. UAT environment gap: every store in the UAT admin test account routes to `/business/tier-select/{storeId}` instead of store management. Separate gap.
+3. Minor code duplication: `new HttpHeaders({...this.headers, Authorization: ...})` is constructed in multiple methods in `izinga-order-management.service.ts`; a `buildAuthHeaders(token)` helper would converge them. Non-blocking.
+4. `ijudi-api` UAT returns HTTP 500 "Access Denied" for unauthenticated admin calls where prod returns 401 — Spring Security exception-handler config divergence, separate repo/ticket.
+
+### Breaking changes
+
+None. Pure frontend change. No API contract, routing, data model, Firebase schema, JWT, or MCP tool changes. The linkCode authorization header is additive and confirmed safe for production (`OPTIONS https://api.izinga.co.za/linkCode` already allows the `authorization` header).
+
+### Deployment sequence
+
+`izinga-onboarding` web deploy — standalone. This release MUST ship before the `ijudi-api` `bugfix/sec-linkcode-auth` backend fix (which enforces the token server-side). Shipping onboarding first is safe because the backend currently ignores the token; it will start enforcing it only after the backend fix ships.
+
+### Rollback steps
+
+1. Firebase Hosting: `firebase hosting:rollback --project ijudi-d19bd` (or select release v1.26.0 in the Firebase Hosting console history for target `onboarding-izinga`).
+2. Pure frontend deploy — no database migration, no API contract change. Rolling back to v1.26.0 is safe independently and restores the pre-SEC-LC-01 behaviour (no Bearer token on linkCode, no link-failure error display, no QR card generator page).
+
+### Smoke test plan
+
+1. Navigate to `/indivisuals/verify` — OTP verification flow completes correctly; no regression to phone input or SMS OTP.
+2. Navigate to `/indivisuals/user`, complete a profile, enter a valid card code — expected: `linkCard()` sends a Firebase `Authorization` header; on success the form navigates normally.
+3. On the driver profile page enter an invalid card code — expected: form stays on the page and shows the "Card not linked." error message; navigation is blocked.
+4. Log in as an ADMIN user, navigate to `/[role]/dashboard` — expected: "QR Tip Cards" dashboard tile is present in the admin section and links to `/admin/cards`.
+5. Navigate to `/admin/cards` — expected: page loads with batch-size selector, theme toggle, and Generate button; a non-admin user hitting this route is redirected by `AdminRoleGuard`.
+6. On `/admin/cards` generate a 2-card batch — expected: a zip file is downloaded containing QR card images; no console errors.
+7. Navigate to `/[role]/recon-dashboard` — expected: a "QR Tip Cards" link in the page header is present and routes to `/admin/cards`.
+
+### Post-deployment monitoring
+
+- 15 min: Confirm `/indivisuals/verify` loads in production; OTP flow completes end-to-end for a test number.
+- 15 min: Confirm `/admin/cards` route is reachable for an ADMIN user and returns a valid zip on a 1-card generation.
+- 1 hour: No increase in support queries from drivers about card linking.
+- 24 hours: Growth & Analytics to confirm no anomaly in driver onboarding completions or OTP verification failure rate.
+
+### Gate citations
+
+- PO Feature Brief: approved for both PRs
+- SA and Security ruling: obtained for SEC-LC-01
+- Code Review #74: PASS (878/878 tests, dev + prod builds clean)
+- Code Review #75 (85344b7): PASS (904/904 tests, dev + prod builds clean)
+- Code Review #75 fix delta (ec588a3): PASS
+- Hands-on UI test: 2026-12-10 against local backend on `uat` profile; link-card success + already-linked error; QR card page all states at 375/768/1280 in both themes incl. real zip download; dashboard tile and recon link — PASS
+- Designer review (iZinga Design System): QR card page APPROVED WITH MINOR NOTES (only open note is post-release polish); link-card error message APPROVED
+- Release authorisation: Lindani Masinga direct instruction 2026-12-10: "once done do ui test and ask designer to review. if happy release" — UI test PASS, Designer review PASS, release authorised
+
+**Approved by:** Lindani Masinga — 2026-12-10
+
+---
+
 ## [1.26.0] — 2026-12-07
 
 **Release type:** Patch Release (P1 — intentional revert of prior security/UX hardening per co-founder instruction)

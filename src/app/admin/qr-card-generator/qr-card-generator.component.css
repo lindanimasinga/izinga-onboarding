@@ -1,0 +1,29 @@
+/* Success alert — matches recon-dashboard alert style */
+.qr-card-success {
+  border-left: 4px solid var(--btn-green-color);
+  color: var(--text-color);
+  background-color: rgba(0, 169, 161, 0.08);
+  padding: 8px 12px;
+  font-size: 0.875rem;
+  border-radius: 2px;
+}
+
+/* Error alert — matches recon-dashboard processing-warning style */
+.qr-card-error {
+  border-left: 4px solid var(--btn-red-color);
+  color: var(--text-color);
+  background-color: rgba(214, 98, 71, 0.08);
+  padding: 8px 12px;
+  font-size: 0.875rem;
+  border-radius: 2px;
+}
+
+/* Inline field validation message — left accent keeps the red error signal without
+   relying on low-contrast coloured text (3.3–3.7:1 in both themes).
+   Text uses the theme text token (≥ 4.5:1) for WCAG AA compliance. */
+.qr-card-error-text {
+  color: var(--text-color);
+  border-left: 3px solid var(--btn-red-color);
+  padding-left: 8px;
+  font-size: 0.875rem;
+}

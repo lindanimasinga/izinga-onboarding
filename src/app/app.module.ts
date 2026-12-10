@@ -54,6 +54,7 @@ import { ReferralPartnerEnrollmentComponent } from './referral-partner-enrollmen
 import { ReferralPartnerDashboardComponent } from './referral-partner-dashboard/referral-partner-dashboard.component';
 import { ReconDashboardComponent } from './admin/recon-dashboard/recon-dashboard.component';
 import { ReconComponent } from './admin/recon/recon.component';
+import { QrCardGeneratorComponent } from './admin/qr-card-generator/qr-card-generator.component';
 import { PayoutOrdersComponent as ReconPayoutOrdersComponent } from './admin/recon/payout-orders/payout-orders.component';
 import { PostIcaTrainingComponent } from './post-ica-training/post-ica-training.component';
 import { TierSelectionComponent } from './tier-selection/tier-selection.component';
@@ -109,6 +110,7 @@ import { StoreInviteComponent } from './store-invite/store-invite.component';
     ReconDashboardComponent,
     ReconComponent,
     ReconPayoutOrdersComponent,
+    QrCardGeneratorComponent,
     PostIcaTrainingComponent,
     TierSelectionComponent,
     SubscriptionCheckoutComponent,

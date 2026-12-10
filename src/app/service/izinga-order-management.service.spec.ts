@@ -346,4 +346,59 @@ describe('IzingaOrderManagementService', () => {
       req.flush('Unauthorized', { status: 401, statusText: 'Unauthorized' });
     });
   });
+
+  // SEC-LC-01: linkCard() now requires Firebase JWT — full coverage below.
+  describe('linkCard()', () => {
+    const userProfile = { id: 'user-003', mobileNumber: '0821234567' } as any;
+    const cardId = 'abc123';
+
+    it('Test case 1: sends POST to /linkCode with Authorization Bearer header, uppercased linkCode, and correct userId', () => {
+      service.linkCard(userProfile, cardId).subscribe();
+
+      const req = httpTestingController.expectOne(`${environment.izingaUrl}/linkCode`);
+
+      expect(req.request.method).toBe('POST');
+      expect(req.request.headers.get('Authorization')).toBe('Bearer fake-firebase-token');
+      expect(req.request.headers.get('Content-Type')).toBe('application/json');
+      expect(req.request.headers.get('app-version')).toBe(environment.appVersion);
+      expect(req.request.body.linkCode).toBe(cardId.toUpperCase());
+      expect(req.request.body.userId).toBe(userProfile.id);
+
+      req.flush({ userId: userProfile.id, linkCode: cardId.toUpperCase() });
+    });
+
+    it('Test case 2: trims whitespace and uppercases the cardId', () => {
+      service.linkCard(userProfile, '  mIxEdCaSe  ').subscribe();
+
+      const req = httpTestingController.expectOne(`${environment.izingaUrl}/linkCode`);
+      expect(req.request.body.linkCode).toBe('MIXEDCASE');
+
+      req.flush({ userId: userProfile.id, linkCode: 'MIXEDCASE' });
+    });
+
+    it('Test case 3: propagates getFirebaseIdToken() error to the caller without making an HTTP request', (done) => {
+      spyOn(firebaseServiceStub, 'getFirebaseIdToken').and.returnValue(throwError(() => new Error('auth/no-user')));
+
+      service.linkCard(userProfile, cardId).subscribe({
+        next: () => fail('expected an error, not a success response'),
+        error: (err: Error) => {
+          expect(err.message).toBe('auth/no-user');
+          done();
+        }
+      });
+    });
+
+    it('Test case 4: propagates HTTP 400 error to the caller', (done) => {
+      service.linkCard(userProfile, cardId).subscribe({
+        next: () => fail('expected an error, not a success response'),
+        error: (err) => {
+          expect(err.status).toBe(400);
+          done();
+        }
+      });
+
+      const req = httpTestingController.expectOne(`${environment.izingaUrl}/linkCode`);
+      req.flush('Code already linked', { status: 400, statusText: 'Bad Request' });
+    });
+  });
 });
