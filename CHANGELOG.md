@@ -1,5 +1,51 @@
 # Changelog
 
+## [1.31.0] — 2026-12-11
+
+**Release type:** Patch Release (P1 — ADMIN-only input constraint increase, no API change)
+
+**Summary:** Increases the `maxlength` on the "Card heading" text input at `/admin/cards` from 16 to 25 characters, and raises the matching defence-in-depth cap in `QrCardService.generateCards` from `slice(0, 16)` to `slice(0, 25)`. CEO-directed change — Lindani Masinga. No other behaviour, layout, or API change.
+
+### Changes
+
+- [IMPROVED] QR card generator — ADMIN `/admin/cards` only: `maxlength` on the `#cardHeading` input increased from `16` to `25`. The backend `fitFont` logic in `ijudi-api` `QRCodeService` will shrink the printed text to fit at longer headings; a 25-character heading will print smaller than a 16-character one. Backend-side enforcement of the 25-character limit is a separate follow-up.
+- [IMPROVED] `QrCardService.generateCards` defence-in-depth cap updated from `slice(0, 16)` to `slice(0, 25)` to remain consistent with the template constraint.
+- [UPDATED] Component spec: test `(8)` name and string updated to 25 characters; test `(11)` name and DOM assertion updated from `'16'` to `'25'`; new test `(14)` added — asserts that a 25-character heading is passed verbatim (trimmed) to the service.
+- [UPDATED] Service spec: test `(6)` name, input string, and expected result updated to reflect the 25-character cap.
+
+### Breaking changes
+
+None. Pure frontend change. The `heading` query parameter is still additive and optional. The backend accepts any heading length it receives; the frontend cap is a UX constraint only.
+
+### Deployment sequence
+
+`izinga-onboarding` web deploy — standalone. No other repo needs to deploy simultaneously.
+
+### Rollback steps
+
+1. Firebase Hosting: `firebase hosting:rollback --project ijudi-d19bd` (or select release v1.30.0 in the Firebase Hosting console history for target `onboarding-izinga`).
+2. Pure frontend deploy — no database migration, no API contract change.
+
+### Smoke test plan
+
+1. Log in as an ADMIN user, navigate to `/admin/cards` — page loads; the "Card heading" text field is visible.
+2. Enter exactly 25 characters in the heading field — expected: all 25 characters accepted; the 26th character is not accepted (maxlength enforced by the browser).
+3. Enter a 25-character heading and generate a 2-card batch — expected: zip download succeeds; request URL contains all 25 characters in the `heading` parameter.
+4. Enter `TEST HEADING` and generate — expected: zip download succeeds; request URL contains `heading=TEST+HEADING`.
+
+### Post-deployment monitoring
+
+- 15 min: Confirm `/admin/cards` loads in production for an ADMIN user; card heading field accepts 25 characters.
+- 1 hour: No increase in error reports from admin users.
+
+### Gate citations
+
+- CEO-directed: Lindani Masinga — direct authorization (edit to `maxlength="25"` on local `develop`); PO-APPROVED.
+
+**Approved by:** Lindani Masinga — 2026-12-11
+
+---
+
 ## [1.30.0] — 2026-12-11
 
 **Release type:** Feature Release (P2 — new iZinga Card screen with D1 dark and D5 light themes, PDF download, theme toggle)
@@ -120,7 +166,7 @@ None. Pure frontend copy change. No API contract, routing, data model, Firebase 
 
 ### Post-release backlog notes (not blocking, raised by design review 2026-12-10)
 
-1. **"Max 16 characters." helper text**: the design system review suggested an optional below-field hint (e.g. `Max 16 characters.`) to reinforce the cap visually. Not required for release; tracked for a future minor update.
+1. **"Max N characters." helper text**: the design system review suggested an optional below-field hint to reinforce the cap visually. Not required for release; tracked for a future minor update. (Note: cap was 16 at v1.28.0; raised to 25 in v1.31.0.)
 2. **App-wide `text-muted` helper contrast audit**: a broader audit of `text-muted` usages across all templates against WCAG AA contrast in both light and dark themes. Not blocking; separate backlog ticket.
 
 ### Known caveats (accepted, carried forward from v1.27.0)
@@ -154,7 +200,7 @@ None. Pure frontend change. No API contract, routing, data model, Firebase schem
 2. Log in as an ADMIN user, navigate to `/admin/cards` — expected: page loads with the "Card heading" text field visible between the theme selector and the Generate button.
 3. Leave the "Card heading" field blank and generate a 2-card batch — expected: zip download succeeds; `heading` query parameter is absent from the request URL.
 4. Enter `TEST HEADING` in the "Card heading" field and generate a 2-card batch — expected: zip download succeeds; request URL contains `heading=TEST+HEADING` (or `heading=TEST%20HEADING`).
-5. Enter 17+ characters in the heading field — expected: input stops accepting characters at 16 (maxlength enforced by the browser); no validation error message shown.
+5. Enter 17+ characters in the heading field — expected: input stops accepting characters at 16 (maxlength enforced by the browser); no validation error message shown. (Note: cap raised to 25 in v1.31.0; this step was valid at v1.28.0.)
 6. Navigate to `/[role]/dashboard` as ADMIN — expected: "QR Tip Cards" dashboard tile and recon-dashboard header link present; no regression from v1.27.0.
 7. Load the app as a non-ADMIN user and attempt to navigate to `/admin/cards` directly — expected: `AdminRoleGuard` redirects the user; card heading field is never shown.
 
