@@ -40,9 +40,7 @@ None. Pure frontend change. The `heading` query parameter is still additive and 
 
 ### Gate citations
 
-- CEO-directed: Lindani Masinga — direct authorization (edit to `maxlength="25"` on local `develop`); PO-APPROVED.
-
-**Approved by:** Lindani Masinga — 2026-12-11
+CEO-directed change (Lindani Masinga, 11 Dec 2026). PO ruling: approved for implementation; SA/Security/Design/Legal/Marketing not required. Code Review: pending.
 
 ---
 
@@ -166,7 +164,7 @@ None. Pure frontend copy change. No API contract, routing, data model, Firebase 
 
 ### Post-release backlog notes (not blocking, raised by design review 2026-12-10)
 
-1. **"Max N characters." helper text**: the design system review suggested an optional below-field hint to reinforce the cap visually. Not required for release; tracked for a future minor update. (Note: cap was 16 at v1.28.0; raised to 25 in v1.31.0.)
+1. **"Max 16 characters." helper text**: the design system review suggested an optional below-field hint (e.g. `Max 16 characters.`) to reinforce the cap visually. Not required for release; tracked for a future minor update.
 2. **App-wide `text-muted` helper contrast audit**: a broader audit of `text-muted` usages across all templates against WCAG AA contrast in both light and dark themes. Not blocking; separate backlog ticket.
 
 ### Known caveats (accepted, carried forward from v1.27.0)
@@ -200,7 +198,7 @@ None. Pure frontend change. No API contract, routing, data model, Firebase schem
 2. Log in as an ADMIN user, navigate to `/admin/cards` — expected: page loads with the "Card heading" text field visible between the theme selector and the Generate button.
 3. Leave the "Card heading" field blank and generate a 2-card batch — expected: zip download succeeds; `heading` query parameter is absent from the request URL.
 4. Enter `TEST HEADING` in the "Card heading" field and generate a 2-card batch — expected: zip download succeeds; request URL contains `heading=TEST+HEADING` (or `heading=TEST%20HEADING`).
-5. Enter 17+ characters in the heading field — expected: input stops accepting characters at 16 (maxlength enforced by the browser); no validation error message shown. (Note: cap raised to 25 in v1.31.0; this step was valid at v1.28.0.)
+5. Enter 17+ characters in the heading field — expected: input stops accepting characters at 16 (maxlength enforced by the browser); no validation error message shown.
 6. Navigate to `/[role]/dashboard` as ADMIN — expected: "QR Tip Cards" dashboard tile and recon-dashboard header link present; no regression from v1.27.0.
 7. Load the app as a non-ADMIN user and attempt to navigate to `/admin/cards` directly — expected: `AdminRoleGuard` redirects the user; card heading field is never shown.
 
