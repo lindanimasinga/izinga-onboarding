@@ -1,5 +1,49 @@
 # Changelog
 
+## [1.31.0] — 2026-12-11
+
+**Release type:** Patch Release (P1 — ADMIN-only input constraint increase, no API change)
+
+**Summary:** Increases the `maxlength` on the "Card heading" text input at `/admin/cards` from 16 to 25 characters, and raises the matching defence-in-depth cap in `QrCardService.generateCards` from `slice(0, 16)` to `slice(0, 25)`. CEO-directed change — Lindani Masinga. No other behaviour, layout, or API change.
+
+### Changes
+
+- [IMPROVED] QR card generator — ADMIN `/admin/cards` only: `maxlength` on the `#cardHeading` input increased from `16` to `25`. The backend `fitFont` logic in `ijudi-api` `QRCodeService` will shrink the printed text to fit at longer headings; a 25-character heading will print smaller than a 16-character one. Backend-side enforcement of the 25-character limit is a separate follow-up.
+- [IMPROVED] `QrCardService.generateCards` defence-in-depth cap updated from `slice(0, 16)` to `slice(0, 25)` to remain consistent with the template constraint.
+- [UPDATED] Component spec: test `(8)` name and string updated to 25 characters; test `(11)` name and DOM assertion updated from `'16'` to `'25'`; new test `(14)` added — asserts that a 25-character heading is passed verbatim (trimmed) to the service.
+- [UPDATED] Service spec: test `(6)` name, input string, and expected result updated to reflect the 25-character cap.
+
+### Breaking changes
+
+None. Pure frontend change. The `heading` query parameter is still additive and optional. The backend accepts any heading length it receives; the frontend cap is a UX constraint only.
+
+### Deployment sequence
+
+`izinga-onboarding` web deploy — standalone. No other repo needs to deploy simultaneously.
+
+### Rollback steps
+
+1. Firebase Hosting: `firebase hosting:rollback --project ijudi-d19bd` (or select release v1.30.0 in the Firebase Hosting console history for target `onboarding-izinga`).
+2. Pure frontend deploy — no database migration, no API contract change.
+
+### Smoke test plan
+
+1. Log in as an ADMIN user, navigate to `/admin/cards` — page loads; the "Card heading" text field is visible.
+2. Enter exactly 25 characters in the heading field — expected: all 25 characters accepted; the 26th character is not accepted (maxlength enforced by the browser).
+3. Enter a 25-character heading and generate a 2-card batch — expected: zip download succeeds; request URL contains all 25 characters in the `heading` parameter.
+4. Enter `TEST HEADING` and generate — expected: zip download succeeds; request URL contains `heading=TEST+HEADING`.
+
+### Post-deployment monitoring
+
+- 15 min: Confirm `/admin/cards` loads in production for an ADMIN user; card heading field accepts 25 characters.
+- 1 hour: No increase in error reports from admin users.
+
+### Gate citations
+
+CEO-directed change (Lindani Masinga, 11 Dec 2026). PO ruling: approved for implementation; SA/Security/Design/Legal/Marketing not required. Code Review: PASS (iZinga Code Reviewer, 11 Dec 2026 — PR #80, 957/957 tests, dev + prod builds clean). Manual check: heading field verified by hand on local `/admin/cards` (ADMIN test session) — 27 characters typed, 25 accepted. Release authorised by Lindani Masinga in chat, 11 Dec 2026 ("release when all tests pass including manual checks").
+
+---
+
 ## [1.30.0] — 2026-12-11
 
 **Release type:** Feature Release (P2 — new iZinga Card screen with D1 dark and D5 light themes, PDF download, theme toggle)
