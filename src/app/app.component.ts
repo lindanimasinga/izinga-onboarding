@@ -3,6 +3,7 @@ import { Router, NavigationEnd, ActivatedRoute } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { StorageService } from './service/storage-service.service';
 import { FirebaseService } from './service/firebase.service';
+import { PendingLinkCodeService } from './service/pending-link-code.service';
 import { Title, Meta } from '@angular/platform-browser';
 import { environment } from 'src/environments/environment';
 
@@ -59,7 +60,8 @@ export class AppComponent {
   constructor(private router: Router, private storageService: StorageService,
     private firebaseService: FirebaseService, private activatedRoute: ActivatedRoute,
     private titleService: Title,
-    private metaService: Meta) { }
+    private metaService: Meta,
+    private pendingLinkCodeService: PendingLinkCodeService) { }
 
   ngOnInit(): void {
 
@@ -85,6 +87,21 @@ export class AppComponent {
       if (!environment.production && params['userType']) {
         this.setUserType(params['userType'] as UserType);
         console.log("Dev userType override from query param: " + this.userType);
+      }
+      // ONB-LC-01: Capture linkCode from URL and persist for profile prefill.
+      // Only writes for the individual flow (earn.izinga.co.za or ?type=individual).
+      // Invalid codes are silently ignored by PendingLinkCodeService.save().
+      if (this.userType === 'individual' && params['linkCode']) {
+        this.pendingLinkCodeService.save(params['linkCode']);
+        // Remove linkCode from the address bar so it does not re-trigger on
+        // subsequent navigations and is not stored in browser history.
+        // queryParamsHandling: 'merge' preserves the existing ?type= param so
+        // the individual flow routing is not disrupted.
+        this.router.navigate([], {
+          queryParams: { linkCode: null },
+          queryParamsHandling: 'merge',
+          replaceUrl: true
+        });
       }
     });
 

@@ -1,10 +1,12 @@
 import { TestBed, fakeAsync, tick, flush } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
 import { NO_ERRORS_SCHEMA, Component } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, ActivatedRoute } from '@angular/router';
 import { AppComponent } from './app.component';
 import { FirebaseService } from './service/firebase.service';
 import { StorageService } from './service/storage-service.service';
+import { PendingLinkCodeService } from './service/pending-link-code.service';
+import { Subject } from 'rxjs';
 
 // AppComponent injects FirebaseService directly. Providing a stub prevents the real
 // service from initializing Firebase and scheduling its 5-second notification timer,
@@ -424,4 +426,125 @@ describe('AppComponent — NavigationEnd infoMessage / pendingInfoMessage behavi
       .toBeUndefined();
     flush();
   }));
+});
+
+// ---------------------------------------------------------------------------
+// ONB-LC-01 — linkCode query param capture via AppComponent
+//
+// Verifies that:
+//  - a valid linkCode is forwarded to PendingLinkCodeService.save() when the
+//    resolved user type is 'individual'
+//  - no code is stored for other user types (ambassador, driver, shop, etc.)
+// ---------------------------------------------------------------------------
+
+describe('AppComponent — ONB-LC-01 linkCode capture', () => {
+  let queryParamsSubject: Subject<Record<string, string>>;
+  let storageStubLC: {
+    userProfile: any;
+    phoneNumber: string | undefined;
+    errorMessage: any;
+    infoMessage: any;
+    pendingInfoMessage: any;
+    _navGen: number;
+    userType: any;
+  };
+  let pendingLinkCodeSpy: jasmine.SpyObj<PendingLinkCodeService>;
+
+  /**
+   * Creates the TestBed with a queryParams Subject we control and a
+   * PendingLinkCodeService spy.  After calling buildModule, emit params via
+   * queryParamsSubject.next({...}) to exercise the subscribe callback.
+   */
+  function buildModule() {
+    queryParamsSubject = new Subject<Record<string, string>>();
+    storageStubLC = {
+      userProfile: undefined,
+      phoneNumber: undefined,
+      errorMessage: undefined,
+      infoMessage: undefined,
+      pendingInfoMessage: undefined,
+      _navGen: 0,
+      userType: undefined
+    };
+    pendingLinkCodeSpy = jasmine.createSpyObj('PendingLinkCodeService', ['save', 'get', 'clear']);
+
+    TestBed.configureTestingModule({
+      imports: [RouterTestingModule],
+      declarations: [AppComponent],
+      schemas: [NO_ERRORS_SCHEMA],
+      providers: [
+        { provide: FirebaseService, useValue: { requestPermission: () => {}, listen: () => {} } },
+        { provide: StorageService, useValue: storageStubLC },
+        { provide: PendingLinkCodeService, useValue: pendingLinkCodeSpy },
+        // Override ActivatedRoute so we control what queryParams emits.
+        { provide: ActivatedRoute, useValue: { queryParams: queryParamsSubject.asObservable() } }
+      ]
+    });
+
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges(); // triggers ngOnInit → subscribes to queryParams
+    return { fixture, app: fixture.componentInstance };
+  }
+
+  afterEach(() => TestBed.resetTestingModule());
+
+  // LC-APP-01: ?type=individual + valid linkCode → save() called with the code.
+  // This covers the localhost/dev path where userType is resolved via ?type=.
+  it('LC-APP-01: saves valid linkCode when userType resolves to individual via ?type=', () => {
+    const { app } = buildModule();
+    // Emit params that set userType=individual then include linkCode.
+    // Because the subscribe callback runs synchronously, emitting a single
+    // event with both params is equivalent to the actual URL ?type=individual&linkCode=abc12.
+    queryParamsSubject.next({ type: 'individual', linkCode: 'abc12' });
+    expect(pendingLinkCodeSpy.save).toHaveBeenCalledWith('abc12');
+  });
+
+  // LC-APP-02: when hostname already set userType to 'individual' (simulated by
+  // pre-setting app.userType), a subsequent queryParams emission with linkCode saves it.
+  it('LC-APP-02: saves linkCode when hostname already resolved userType to individual', () => {
+    const { app } = buildModule();
+    (app as any).userType = 'individual'; // simulate earn.izinga.co.za hostname resolution
+    queryParamsSubject.next({ linkCode: 'XYZ99' });
+    expect(pendingLinkCodeSpy.save).toHaveBeenCalledWith('XYZ99');
+  });
+
+  // LC-APP-03: ambassador flow must NOT trigger save().
+  it('LC-APP-03: does not save linkCode when userType is ambassador', () => {
+    const { app } = buildModule();
+    (app as any).userType = 'ambassador';
+    queryParamsSubject.next({ linkCode: 'ABC12' });
+    expect(pendingLinkCodeSpy.save).not.toHaveBeenCalled();
+  });
+
+  // LC-APP-04: driver flow must NOT trigger save().
+  it('LC-APP-04: does not save linkCode when userType is driver', () => {
+    const { app } = buildModule();
+    (app as any).userType = 'driver';
+    queryParamsSubject.next({ linkCode: 'ABC12' });
+    expect(pendingLinkCodeSpy.save).not.toHaveBeenCalled();
+  });
+
+  // LC-APP-05: shop flow must NOT trigger save().
+  it('LC-APP-05: does not save linkCode when userType is shop', () => {
+    const { app } = buildModule();
+    (app as any).userType = 'shop';
+    queryParamsSubject.next({ linkCode: 'ABC12' });
+    expect(pendingLinkCodeSpy.save).not.toHaveBeenCalled();
+  });
+
+  // LC-APP-06: referral-partner flow must NOT trigger save().
+  it('LC-APP-06: does not save linkCode when userType is referral-partner', () => {
+    const { app } = buildModule();
+    (app as any).userType = 'referral-partner';
+    queryParamsSubject.next({ linkCode: 'ABC12' });
+    expect(pendingLinkCodeSpy.save).not.toHaveBeenCalled();
+  });
+
+  // LC-APP-07: individual flow with no linkCode param → save() not called.
+  it('LC-APP-07: does not call save when linkCode is absent in params', () => {
+    const { app } = buildModule();
+    (app as any).userType = 'individual';
+    queryParamsSubject.next({ type: 'individual' }); // no linkCode
+    expect(pendingLinkCodeSpy.save).not.toHaveBeenCalled();
+  });
 });

@@ -166,6 +166,7 @@
                     <div class="col-md-6 mb-3">
                         <label for="firstName">Card Id</label>
                         <input type="text" class="form-control" [(ngModel)]="cardId" name="cardId" value="" #name="ngModel" required>
+                        <small *ngIf="pendingLinkCode" class="form-text pending-link-hint">Card {{pendingLinkCode}} from your scan</small>
                         </div>
                 </div>
                 <div class="mb-3">
