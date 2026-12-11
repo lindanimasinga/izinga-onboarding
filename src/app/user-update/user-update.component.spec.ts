@@ -1476,6 +1476,18 @@ describe('UserUpdateComponent — ONB-LC-01 pending link code prefill', () => {
     expect(html).toContain('Card ABC12 from your scan');
   }));
 
+  // TC-PLC-03b: .pending-link-hint must NOT carry an opacity rule (FIX-01 contrast check)
+  // opacity: 0.75 on --text-color #4e4e4e / #F8F7F7 background yields ≈4.10:1, below 4.5:1.
+  it('TC-PLC-03b: pending-link-hint has no opacity reduction (opacity === "1")', fakeAsync(() => {
+    buildSetup('ABC12', undefined);
+    tick();
+    fixture.detectChanges();
+
+    const hint: HTMLElement | null = fixture.nativeElement.querySelector('.pending-link-hint');
+    expect(hint).not.toBeNull();
+    expect(getComputedStyle(hint!).opacity).toBe('1');
+  }));
+
   // TC-PLC-04: createCustomer() link success → pendingLinkCode cleared
   it('TC-PLC-04: clears pendingLinkCode after a successful createCustomer() + linkCard()', fakeAsync(() => {
     buildSetup('ABC12', undefined);
