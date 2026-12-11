@@ -11,6 +11,7 @@ import { AnalyticsService } from '../service/analytics.service';
 import { BankConfig } from '../model/bank-config';
 import { FixedBarService } from '../service/fixed-bar.service';
 import { UserCardLink } from '../model/user-card-link';
+import { PendingLinkCodeService } from '../service/pending-link-code.service';
 
 @Component({
   selector: 'app-user-update',
@@ -44,6 +45,12 @@ export class UserUpdateComponent implements OnDestroy {
   hasTipCard = false
   dateOfBirth?: string
   cardId?: string
+  /**
+   * ONB-LC-01: code captured from a QR scan via ?linkCode= on earn.izinga.co.za.
+   * Set at ngOnInit from PendingLinkCodeService; shown as a hint in the template.
+   * Cleared after a successful POST /linkCode response.
+   */
+  pendingLinkCode: string | null = null;
   wantsToAddBusiness = false
   shopLogo?: string
   businessName?: string
@@ -101,7 +108,8 @@ export class UserUpdateComponent implements OnDestroy {
     private analytics: AnalyticsService,
     // UU-1: acquire/release so has-fixed-bar pads body for the fixed Register/Update bar.
     // FAIL-01: use FixedBarService counter so router-transition order does not strip the class.
-    private fixedBarService: FixedBarService) {
+    private fixedBarService: FixedBarService,
+    private pendingLinkCodeService: PendingLinkCodeService) {
 
   }
 
@@ -139,6 +147,14 @@ export class UserUpdateComponent implements OnDestroy {
       console.log("Loaded user profile: ", user)
       // Load existing dynamic field data if present
       this.loadExistingDynamicFields(user);
+      // ONB-LC-01: prefill card ID from a pending QR-scan linkCode.
+      // Run after user data is loaded so we don't overwrite an existing card.
+      const pending = this.pendingLinkCodeService.get();
+      this.pendingLinkCode = pending;
+      if (pending && !this.cardId?.trim()) {
+        this.cardId = pending;
+        this.hasTipCard = true;
+      }
     })
   }
 
@@ -270,6 +286,9 @@ export class UserUpdateComponent implements OnDestroy {
         this.linkCode().subscribe({
           next: () => {
             console.log(`customer ${this.userProfile.id} has linked the code ${this.cardId}`);
+            // ONB-LC-01: clear the pending code only after a SUCCESSFUL link response.
+            this.pendingLinkCodeService.clear();
+            this.pendingLinkCode = null;
             doNavigateCreate();
           },
           error: (linkError) => {
@@ -280,6 +299,7 @@ export class UserUpdateComponent implements OnDestroy {
             this.cardLinkErrorMessage = isAlreadyLinked
               ? `Card ${code} is already linked to another account.`
               : `We couldn't link card ${code}. Check the code and try again.`;
+            // On error, pendingLinkCode remains so the hint stays visible.
           }
         });
       } else {
@@ -398,6 +418,9 @@ export class UserUpdateComponent implements OnDestroy {
         this.linkCode().subscribe({
           next: () => {
             console.log(`customer ${this.userProfile.id} has linked the code ${this.cardId}`);
+            // ONB-LC-01: clear the pending code only after a SUCCESSFUL link response.
+            this.pendingLinkCodeService.clear();
+            this.pendingLinkCode = null;
             doNavigateUpdate();
           },
           error: (linkError) => {
@@ -408,6 +431,7 @@ export class UserUpdateComponent implements OnDestroy {
             this.cardLinkErrorMessage = isAlreadyLinked
               ? `Card ${code} is already linked to another account.`
               : `We couldn't link card ${code}. Check the code and try again.`;
+            // On error, pendingLinkCode remains so the hint stays visible.
           }
         });
       } else {

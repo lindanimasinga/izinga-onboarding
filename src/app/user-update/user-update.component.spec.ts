@@ -10,6 +10,7 @@ import { IzingaOrderManagementService } from '../service/izinga-order-management
 import { StorageService } from '../service/storage-service.service';
 import { AnalyticsService } from '../service/analytics.service';
 import { UserProfile } from '../model/models';
+import { PendingLinkCodeService } from '../service/pending-link-code.service';
 
 const DEFAULT_PROFILE_PIC = 'https://pbs.twimg.com/media/C1OKE9QXgAAArDp.jpg';
 
@@ -1370,5 +1371,184 @@ describe('UserUpdateComponent — SEC-LC-01 linkCode() error handling', () => {
 
     expect(mockOrderService.linkCard).not.toHaveBeenCalled();
     expect(navigateSpy).toHaveBeenCalled();
+  }));
+});
+
+// ---------------------------------------------------------------------------
+// ONB-LC-01 — Pending link code prefill tests
+//
+// TC-PLC-01  ngOnInit prefills empty cardId from pending code and shows hint
+// TC-PLC-02  ngOnInit does NOT overwrite a non-empty cardId
+// TC-PLC-03  hint text is rendered when hasTipCard=true and pendingLinkCode set
+// TC-PLC-04  createCustomer() — link success clears pendingLinkCode
+// TC-PLC-05  createCustomer() — link failure keeps pendingLinkCode
+// TC-PLC-06  updateCustomer() — link success clears pendingLinkCode
+// TC-PLC-07  updateCustomer() — link failure keeps pendingLinkCode
+// ---------------------------------------------------------------------------
+describe('UserUpdateComponent — ONB-LC-01 pending link code prefill', () => {
+  let component: UserUpdateComponent;
+  let fixture: ComponentFixture<UserUpdateComponent>;
+  let mockOrderService: jasmine.SpyObj<IzingaOrderManagementService>;
+  let mockStorage: any;
+  let router: Router;
+  let pendingLinkCodeSpy: jasmine.SpyObj<PendingLinkCodeService>;
+
+  function buildSetup(pendingCode: string | null, existingCardId?: string) {
+    mockOrderService = jasmine.createSpyObj('IzingaOrderManagementService', [
+      'getCustomerByPhoneNumber',
+      'registerCustomer',
+      'updateCustomer',
+      'getUserConfig',
+      'getBankConfigs',
+      'uploadFile',
+      'linkCard'
+    ]);
+    mockStorage = {
+      phoneNumber: '+27820000000',
+      userProfile: undefined,
+      selectedTier: null,
+      ambassadorRef: null,
+      logout: jasmine.createSpy('logout')
+    };
+    pendingLinkCodeSpy = jasmine.createSpyObj('PendingLinkCodeService', ['get', 'save', 'clear']);
+    pendingLinkCodeSpy.get.and.returnValue(pendingCode);
+
+    const user = buildUser(existingCardId ? { id: 'u-plc' } : {});
+    mockOrderService.getCustomerByPhoneNumber.and.returnValue(of(user));
+    mockOrderService.getUserConfig.and.returnValue(of([]));
+    mockOrderService.getBankConfigs.and.returnValue(of([]));
+
+    TestBed.configureTestingModule({
+      imports: [RouterTestingModule, FormsModule],
+      declarations: [UserUpdateComponent],
+      schemas: [NO_ERRORS_SCHEMA],
+      providers: [
+        { provide: IzingaOrderManagementService, useValue: mockOrderService },
+        { provide: StorageService, useValue: mockStorage },
+        { provide: AnalyticsService, useValue: jasmine.createSpyObj('AnalyticsService', ['logScreenView', 'logEvent']) },
+        { provide: ActivatedRoute, useValue: { snapshot: {}, params: of({}) } },
+        { provide: PendingLinkCodeService, useValue: pendingLinkCodeSpy }
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(UserUpdateComponent);
+    component = fixture.componentInstance;
+    router = TestBed.inject(Router);
+
+    if (existingCardId) {
+      // Pre-set cardId before ngOnInit runs to simulate an existing value
+      (component as any).cardId = existingCardId;
+    }
+
+    fixture.detectChanges(); // triggers ngOnInit
+    component.roleDescription = 'Bike Delivery Driver';
+    component.profilePictureUploaded = true;
+  }
+
+  afterEach(() => TestBed.resetTestingModule());
+
+  // TC-PLC-01: when pending code exists and cardId is empty, prefill cardId and set hasTipCard
+  it('TC-PLC-01: prefills cardId from pending code when cardId is empty on init', fakeAsync(() => {
+    buildSetup('ABC12', undefined);
+    tick();
+
+    expect(component.cardId).toBe('ABC12');
+    expect(component.hasTipCard).toBeTrue();
+    expect(component.pendingLinkCode).toBe('ABC12');
+  }));
+
+  // TC-PLC-02: when cardId already has a value, pending code must NOT overwrite it
+  it('TC-PLC-02: does not overwrite a non-empty cardId with the pending code', fakeAsync(() => {
+    buildSetup('ABC12', 'EXIST');
+    tick();
+
+    expect(component.cardId).toBe('EXIST');
+    expect(component.pendingLinkCode).toBe('ABC12');
+  }));
+
+  // TC-PLC-03: hint text is rendered in the DOM when hasTipCard=true and pendingLinkCode is set
+  it('TC-PLC-03: shows "Card ABC12 from your scan" hint when pendingLinkCode is set and hasTipCard', fakeAsync(() => {
+    buildSetup('ABC12', undefined);
+    tick();
+    fixture.detectChanges();
+
+    const html: string = fixture.nativeElement.innerHTML;
+    expect(html).toContain('Card ABC12 from your scan');
+  }));
+
+  // TC-PLC-04: createCustomer() link success → pendingLinkCode cleared
+  it('TC-PLC-04: clears pendingLinkCode after a successful createCustomer() + linkCard()', fakeAsync(() => {
+    buildSetup('ABC12', undefined);
+    tick();
+
+    (component as any).cardId = 'ABC12';
+    const registeredUser = buildUser({ id: 'u-plc-04', name: 'New User' });
+    mockOrderService.registerCustomer.and.returnValue(of(registeredUser));
+    mockOrderService.linkCard.and.returnValue(of({ userId: 'u-plc-04', linkCode: 'ABC12' }));
+    spyOn(router, 'navigate');
+
+    component.createCustomer();
+    tick();
+
+    expect(pendingLinkCodeSpy.clear).toHaveBeenCalled();
+    expect(pendingLinkCodeSpy.clear.calls.count()).toBe(1);
+    expect(component.pendingLinkCode).toBeNull();
+  }));
+
+  // TC-PLC-05: createCustomer() link failure → pendingLinkCode kept (not cleared)
+  it('TC-PLC-05: keeps pendingLinkCode after a failed createCustomer() + linkCard()', fakeAsync(() => {
+    buildSetup('ABC12', undefined);
+    tick();
+
+    (component as any).cardId = 'ABC12';
+    const registeredUser = buildUser({ id: 'u-plc-05', name: 'New User' });
+    mockOrderService.registerCustomer.and.returnValue(of(registeredUser));
+    mockOrderService.linkCard.and.returnValue(throwError(() => ({ status: 500, error: 'Server error' })));
+    spyOn(router, 'navigate');
+
+    component.createCustomer();
+    tick();
+
+    expect(pendingLinkCodeSpy.clear).not.toHaveBeenCalled();
+    expect(component.pendingLinkCode).toBe('ABC12');
+  }));
+
+  // TC-PLC-06: updateCustomer() link success → pendingLinkCode cleared
+  it('TC-PLC-06: clears pendingLinkCode after a successful updateCustomer() + linkCard()', fakeAsync(() => {
+    buildSetup('ABC12', undefined);
+    tick();
+
+    (component as any).userProfile = buildUser({ id: 'u-plc-06', role: UserProfile.RoleEnum.MESSENGER });
+    (component as any).cardId = 'ABC12';
+    const updatedUser = buildUser({ id: 'u-plc-06', role: UserProfile.RoleEnum.MESSENGER });
+    mockOrderService.updateCustomer.and.returnValue(of(updatedUser));
+    mockOrderService.linkCard.and.returnValue(of({ userId: 'u-plc-06', linkCode: 'ABC12' }));
+    spyOn(router, 'navigate');
+
+    component.updateCustomer();
+    tick();
+
+    expect(pendingLinkCodeSpy.clear).toHaveBeenCalled();
+    expect(pendingLinkCodeSpy.clear.calls.count()).toBe(1);
+    expect(component.pendingLinkCode).toBeNull();
+  }));
+
+  // TC-PLC-07: updateCustomer() link failure → pendingLinkCode kept (not cleared)
+  it('TC-PLC-07: keeps pendingLinkCode after a failed updateCustomer() + linkCard()', fakeAsync(() => {
+    buildSetup('ABC12', undefined);
+    tick();
+
+    (component as any).userProfile = buildUser({ id: 'u-plc-07', role: UserProfile.RoleEnum.MESSENGER });
+    (component as any).cardId = 'ABC12';
+    const updatedUser = buildUser({ id: 'u-plc-07', role: UserProfile.RoleEnum.MESSENGER });
+    mockOrderService.updateCustomer.and.returnValue(of(updatedUser));
+    mockOrderService.linkCard.and.returnValue(throwError(() => ({ status: 403, error: 'Forbidden' })));
+    spyOn(router, 'navigate');
+
+    component.updateCustomer();
+    tick();
+
+    expect(pendingLinkCodeSpy.clear).not.toHaveBeenCalled();
+    expect(component.pendingLinkCode).toBe('ABC12');
   }));
 });

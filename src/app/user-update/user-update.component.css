@@ -9,3 +9,12 @@
 
 .input-image {
 }
+
+/* ONB-LC-01: hint shown below the card ID input when a pending QR-scan code exists */
+.pending-link-hint {
+    color: var(--text-color);
+    font-size: 0.85em;
+    display: block;
+    margin-top: 0.25rem;
+    opacity: 0.75;
+}
