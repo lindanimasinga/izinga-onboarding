@@ -141,13 +141,10 @@
                                 [colorLight]="'#ffffff'"
                                 [elementType]="'canvas'"
                                 [errorCorrectionLevel]="'M'"
-                                [imageSrc]="'./assets/images/izinga-short.png'"
-                                [imageHeight]="55"
-                                [imageWidth]="55"
                                 [margin]="2"
                                 [scale]="1"
                                 [title]="'iZinga payment QR code'"
-                                [width]="272">
+                                [width]="cardTheme === 'light' ? 268 : 272">
                             </qrcode>
                         </div>
 
