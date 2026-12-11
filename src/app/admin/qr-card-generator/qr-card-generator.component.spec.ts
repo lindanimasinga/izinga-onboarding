@@ -311,10 +311,10 @@ describe('QrCardGeneratorComponent', () => {
     expect(component.formValid).toBeTrue();
   });
 
-  it('(8) formValid is true with a 16-character heading', () => {
+  it('(8) formValid is true with a 25-character heading', () => {
     component.batchSize = 5;
     component.theme = 'DARK';
-    component.cardHeading = 'ABCDEFGHIJKLMNOP';
+    component.cardHeading = 'ABCDEFGHIJKLMNOPQRSTUVWXY';
     expect(component.formValid).toBeTrue();
   });
 
@@ -357,7 +357,7 @@ describe('QrCardGeneratorComponent', () => {
     expect(qrCardServiceSpy.generateCards).toHaveBeenCalledWith(5, 'DARK', undefined);
   }));
 
-  it('(11) cardHeading input has maxlength="16" and is disabled while loading', fakeAsync(() => {
+  it('(11) cardHeading input has maxlength="25" and is disabled while loading', fakeAsync(() => {
     component.batchSize = 5;
     component.theme = 'DARK';
     component.isLoading = true;
@@ -367,8 +367,21 @@ describe('QrCardGeneratorComponent', () => {
 
     const input: HTMLInputElement = fixture.nativeElement.querySelector('#cardHeading');
     expect(input).toBeTruthy();
-    expect(input.getAttribute('maxlength')).toBe('16');
+    expect(input.getAttribute('maxlength')).toBe('25');
     expect(input.disabled).toBeTrue();
+  }));
+
+  it('(14) onSubmit passes a 25-character heading verbatim to the service', fakeAsync(() => {
+    qrCardServiceSpy.generateCards.and.returnValue(of(makeBlob()));
+    spyOn<any>(component, 'triggerDownload');
+
+    component.batchSize = 5;
+    component.theme = 'DARK';
+    component.cardHeading = 'ABCDEFGHIJKLMNOPQRSTUVWXY'; // exactly 25 chars
+    component.onSubmit();
+    tick();
+
+    expect(qrCardServiceSpy.generateCards).toHaveBeenCalledWith(5, 'DARK', 'ABCDEFGHIJKLMNOPQRSTUVWXY');
   }));
 
   it('(12) filename is unchanged when a heading is set', fakeAsync(() => {
