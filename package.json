@@ -22,6 +22,7 @@
     "@angular/service-worker": "^16.0.0",
     "angularx-qrcode": "^16.0.2",
     "firebase": "^12.9.0",
+    "html2canvas": "^1.4.1",
     "jspdf": "^2.5.1",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",

@@ -1,5 +1,62 @@
 # Changelog
 
+## [1.30.0] — 2026-12-11
+
+**Release type:** Feature Release (P2 — new iZinga Card screen with D1 dark and D5 light themes, PDF download, theme toggle)
+
+**Summary:** Introduces the full D1 dark and D5 light iZinga Card screens with PDF download and theme toggle for drivers and store admins (PRs #78 and #79), including production bundle budget fix via dynamic import of jsPDF/html2canvas, TAP TO PAY heading for non-store-admin users, SCAN TO PAY for store admins, D1 trust line, D1 logo aspect fix, removed QR centre logo, and D5 QR width set to 268 px.
+
+### Changes
+
+- [NEW] D1 dark iZinga Card screen (PR #78, commit af07d38): full dark-themed card at `/indivisuals/card` and `/business/card`; QR code, profile photo, name, mobile number; PDF download; theme toggle between D1 and D5.
+- [NEW] D5 light iZinga Card screen (PR #78, commit af07d38): full light-themed card; same layout and PDF download as D1; reachable via theme toggle.
+- [NEW] PDF download (PR #78, commit af07d38): downloads a PDF of the currently displayed card; filename format `iZinga_Card_<name>_<mobile>.pdf`.
+- [FIX] Production bundle budget violation — dynamic import of jsPDF and html2canvas (PR #79, commit 92406a3): lazy-loads the PDF libraries only on download click to keep the initial bundle within Angular's configured budget; `ng build --configuration=production` now passes without budget warnings.
+- [FIX] D1 logo aspect ratio corrected (PR #79, commit 92406a3): logo no longer stretches or squashes on the dark card.
+- [NEW] D1 trust line "Secure card payment via iZinga Pay" (PR #79, commit 92406a3): appears below the QR on the D1 dark card.
+- [IMPROVED] Non-store-admin card heading renamed from "TIP ME" to "TAP TO PAY" (PR #79, commit 92406a3); store-admin card continues to show "SCAN TO PAY" as established by previous releases.
+- [IMPROVED] QR centre logo removed (PR #79, commit 7cee1a6): QR code is now clean with no overlaid logo.
+- [IMPROVED] D5 QR width set to 268 px (PR #79, commit 7cee1a6): consistent sizing on the light card.
+
+### Breaking changes
+
+None. No REST API endpoint, response shape, enum, MCP tool name, JWT/auth token structure, or query-parameter contract changes. Purely additive frontend feature.
+
+### Deployment sequence
+
+`izinga-onboarding` web deploy — standalone. No backend change required; `ijudi-api` v1.21.0 (live) already supports the QR and card endpoints used.
+
+### Rollback steps
+
+1. Firebase Hosting: `firebase hosting:rollback --project ijudi-d19bd` (or select release v1.29.0 in the Firebase Hosting console history for target `onboarding-izinga`).
+2. Pure frontend deploy — no database migration, no API contract change. Rolling back to v1.29.0 is safe independently and simply removes the D1/D5 card screens and PDF download.
+
+### Smoke test plan
+
+1. Navigate to `/[role]/verify` as a non-admin user — OTP verification flow loads; no regression in sign-in path.
+2. Log in as a messenger/driver, navigate to `/indivisuals/card` — D1 dark iZinga Card loads; QR code visible; heading reads "TAP TO PAY"; trust line "Secure card payment via iZinga Pay" is present; no QR centre logo; profile photo and name displayed.
+3. Click the theme toggle on the D1 card — D5 light card loads; QR code visible at 268 px wide; layout correct.
+4. Click the PDF download button on D1 — PDF downloads; filename contains `iZinga_Card_`; no JavaScript errors in console; browser does not hang (dynamic import completes).
+5. Click the PDF download button on D5 — PDF downloads successfully; correct light-theme layout captured.
+6. Log in as a store admin, navigate to `/business/card` — card loads with heading "SCAN TO PAY"; D1 and D5 themes both work; PDF download works.
+7. Run `ng build --configuration=production` — build completes with no budget errors or warnings.
+
+### Post-deployment monitoring
+
+- 15 min: Confirm `/indivisuals/card` and `/business/card` load in production; correct headings ("TAP TO PAY" / "SCAN TO PAY") visible; trust line present on D1.
+- 15 min: Confirm PDF download triggers in production without errors.
+- 1 hour: No increase in error reports from drivers, messengers, or store admins.
+- 24 hours: Growth & Analytics to monitor for anomalies in card-screen visits, PDF download events, and overall session error rate.
+
+### Gate citations
+
+- PO authorization: Lindani Masinga — direct authorization ("release when all checks pass").
+- Code Review: PASS — iZinga Code Reviewer, 2026-12-11 on commit 92406a3 (https://github.com/lindanimasinga/izinga-onboarding/pull/79#issuecomment-7600741801) and on delta 7cee1a6 (https://github.com/lindanimasinga/izinga-onboarding/pull/79#issuecomment-7609935503); Design System review done and fixes applied.
+
+**Approved by:** Lindani Masinga — 2026-12-11
+
+---
+
 ## [1.29.0] — 2026-12-10
 
 **Release type:** Patch Release (P1 — ADMIN-only copy correction, no functional change)
