@@ -235,12 +235,12 @@ describe('QrCardService', () => {
     req.flush(new Blob());
   });
 
-  it('(6) heading longer than 16 chars is sliced to 16', () => {
-    service.generateCards(5, 'DARK', 'ABCDEFGHIJKLMNOPQRST').subscribe();
+  it('(6) heading longer than 25 chars is sliced to 25', () => {
+    service.generateCards(5, 'DARK', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ1').subscribe();
 
     const req = httpMock.expectOne(r =>
       r.url.includes('generateQRCodes') &&
-      r.params.get('heading') === 'ABCDEFGHIJKLMNOP'
+      r.params.get('heading') === 'ABCDEFGHIJKLMNOPQRSTUVWXY'
     );
     req.flush(new Blob());
   });

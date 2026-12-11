@@ -65,8 +65,8 @@ export class QrCardService {
   // ---------------------------------------------------------------------------
 
   generateCards(batchSize: number, theme: QrCardTheme, heading?: string): Observable<Blob> {
-    // Trim and cap to 16 characters (defence-in-depth; template maxlength also enforces this)
-    const trimmedHeading = (heading ?? '').trim().slice(0, 16);
+    // Trim and cap to 25 characters (defence-in-depth; template maxlength also enforces this)
+    const trimmedHeading = (heading ?? '').trim().slice(0, 25);
 
     return this.authHeaders().pipe(
       switchMap(headers => {
