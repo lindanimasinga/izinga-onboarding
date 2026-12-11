@@ -40,7 +40,7 @@ None. Pure frontend change. The `heading` query parameter is still additive and 
 
 ### Gate citations
 
-CEO-directed change (Lindani Masinga, 11 Dec 2026). PO ruling: approved for implementation; SA/Security/Design/Legal/Marketing not required. Code Review: pending.
+CEO-directed change (Lindani Masinga, 11 Dec 2026). PO ruling: approved for implementation; SA/Security/Design/Legal/Marketing not required. Code Review: PASS (iZinga Code Reviewer, 11 Dec 2026 — PR #80, 957/957 tests, dev + prod builds clean). Manual check: heading field verified by hand on local `/admin/cards` (ADMIN test session) — 27 characters typed, 25 accepted. Release authorised by Lindani Masinga in chat, 11 Dec 2026 ("release when all tests pass including manual checks").
 
 ---
 
