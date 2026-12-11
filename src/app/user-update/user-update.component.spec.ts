@@ -3,7 +3,7 @@ import { RouterTestingModule } from '@angular/router/testing';
 import { FormsModule } from '@angular/forms';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 
 import { UserUpdateComponent } from './user-update.component';
 import { IzingaOrderManagementService } from '../service/izinga-order-management.service';
@@ -1551,4 +1551,127 @@ describe('UserUpdateComponent — ONB-LC-01 pending link code prefill', () => {
     expect(pendingLinkCodeSpy.clear).not.toHaveBeenCalled();
     expect(component.pendingLinkCode).toBe('ABC12');
   }));
+
+  // ---------------------------------------------------------------------------
+  // TC-PLC-08/09/10 — synchronous prefill for new-user and profile-load-fail cases
+  // After fix: applyPendingLinkCode() is called synchronously in ngOnInit,
+  // independent of the userObservable, so the prefill always runs.
+  // ---------------------------------------------------------------------------
+
+  function buildSetupNewUser(pendingCode: string | null): void {
+    mockOrderService = jasmine.createSpyObj('IzingaOrderManagementService', [
+      'getCustomerByPhoneNumber',
+      'registerCustomer',
+      'updateCustomer',
+      'getUserConfig',
+      'getBankConfigs',
+      'uploadFile',
+      'linkCard'
+    ]);
+    // Simulate a brand-new user: no stored profile, and the profile HTTP call never emits
+    // (models the in-flight state before a 404 or network response arrives).
+    // The existing subscribe has no error handler — do not add one; this tests only
+    // that applyPendingLinkCode() runs synchronously before the observable response.
+    mockStorage = {
+      phoneNumber: '+27820000000',
+      userProfile: null,
+      selectedTier: null,
+      ambassadorRef: null,
+      logout: jasmine.createSpy('logout')
+    };
+    pendingLinkCodeSpy = jasmine.createSpyObj('PendingLinkCodeService', ['get', 'save', 'clear']);
+    pendingLinkCodeSpy.get.and.returnValue(pendingCode);
+
+    mockOrderService.getCustomerByPhoneNumber.and.returnValue(NEVER);
+    mockOrderService.getUserConfig.and.returnValue(of([]));
+    mockOrderService.getBankConfigs.and.returnValue(of([]));
+
+    TestBed.configureTestingModule({
+      imports: [RouterTestingModule, FormsModule],
+      declarations: [UserUpdateComponent],
+      schemas: [NO_ERRORS_SCHEMA],
+      providers: [
+        { provide: IzingaOrderManagementService, useValue: mockOrderService },
+        { provide: StorageService, useValue: mockStorage },
+        { provide: AnalyticsService, useValue: jasmine.createSpyObj('AnalyticsService', ['logScreenView', 'logEvent']) },
+        { provide: ActivatedRoute, useValue: { snapshot: {}, params: of({}) } },
+        { provide: PendingLinkCodeService, useValue: pendingLinkCodeSpy }
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(UserUpdateComponent);
+    component = fixture.componentInstance;
+    router = TestBed.inject(Router);
+    fixture.detectChanges();
+    component.roleDescription = 'Bike Delivery Driver';
+    component.profilePictureUploaded = true;
+  }
+
+  // TC-PLC-08: new user — userProfile null, getCustomerByPhoneNumber never emits →
+  //            prefill runs synchronously via applyPendingLinkCode() before subscribe fires
+  it('TC-PLC-08: prefills cardId for a new user when profile observable has not yet emitted', fakeAsync(() => {
+    buildSetupNewUser('ABC12');
+    tick();
+
+    expect(component.cardId).toBe('ABC12');
+    expect(component.hasTipCard).toBeTrue();
+    expect(component.pendingLinkCode).toBe('ABC12');
+  }));
+
+  // TC-PLC-09: hint is rendered for new user (hasTipCard auto-expanded, profile not loaded)
+  it('TC-PLC-09: hint text rendered for new user when profile observable has not yet emitted', fakeAsync(() => {
+    buildSetupNewUser('ABC12');
+    tick();
+    fixture.detectChanges();
+
+    const html: string = fixture.nativeElement.innerHTML;
+    expect(html).toContain('Card ABC12 from your scan');
+  }));
+
+  // TC-PLC-10: prefill runs even when the profile observable never emits (NEVER)
+  it('TC-PLC-10: prefills cardId when profile observable never emits', async () => {
+    mockOrderService = jasmine.createSpyObj('IzingaOrderManagementService', [
+      'getCustomerByPhoneNumber',
+      'registerCustomer',
+      'updateCustomer',
+      'getUserConfig',
+      'getBankConfigs',
+      'uploadFile',
+      'linkCard'
+    ]);
+    mockStorage = {
+      phoneNumber: '+27820000000',
+      userProfile: null,
+      selectedTier: null,
+      ambassadorRef: null,
+      logout: jasmine.createSpy('logout')
+    };
+    pendingLinkCodeSpy = jasmine.createSpyObj('PendingLinkCodeService', ['get', 'save', 'clear']);
+    pendingLinkCodeSpy.get.and.returnValue('XYZ99');
+
+    mockOrderService.getCustomerByPhoneNumber.and.returnValue(NEVER);
+    mockOrderService.getUserConfig.and.returnValue(of([]));
+    mockOrderService.getBankConfigs.and.returnValue(of([]));
+
+    await TestBed.configureTestingModule({
+      imports: [RouterTestingModule, FormsModule],
+      declarations: [UserUpdateComponent],
+      schemas: [NO_ERRORS_SCHEMA],
+      providers: [
+        { provide: IzingaOrderManagementService, useValue: mockOrderService },
+        { provide: StorageService, useValue: mockStorage },
+        { provide: AnalyticsService, useValue: jasmine.createSpyObj('AnalyticsService', ['logScreenView', 'logEvent']) },
+        { provide: ActivatedRoute, useValue: { snapshot: {}, params: of({}) } },
+        { provide: PendingLinkCodeService, useValue: pendingLinkCodeSpy }
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(UserUpdateComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    expect(component.cardId).toBe('XYZ99');
+    expect(component.hasTipCard).toBeTrue();
+    expect(component.pendingLinkCode).toBe('XYZ99');
+  });
 });

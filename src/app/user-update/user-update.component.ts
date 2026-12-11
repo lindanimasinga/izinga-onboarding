@@ -124,6 +124,9 @@ export class UserUpdateComponent implements OnDestroy {
     this.userProfile.mobileNumber = this.storageService.phoneNumber
     // Seed bank.phone from mobileNumber so new-user BANK_ACC submissions have it set
     this.userProfile.bank.phone = this.storageService.phoneNumber || ''
+    // ONB-LC-01: apply any pending QR-scan linkCode synchronously so the prefill
+    // and hint are visible even for brand-new users whose profile load errors out.
+    this.applyPendingLinkCode();
     var userObservable = this.storageService.userProfile != null ? of(this.storageService.userProfile!) : this.izingaOrderManager.getCustomerByPhoneNumber(this.storageService.phoneNumber!)
     userObservable.subscribe(user => {
       if(!user.bank) user.bank = this.userProfile.bank
@@ -147,15 +150,22 @@ export class UserUpdateComponent implements OnDestroy {
       console.log("Loaded user profile: ", user)
       // Load existing dynamic field data if present
       this.loadExistingDynamicFields(user);
-      // ONB-LC-01: prefill card ID from a pending QR-scan linkCode.
-      // Run after user data is loaded so we don't overwrite an existing card.
-      const pending = this.pendingLinkCodeService.get();
-      this.pendingLinkCode = pending;
-      if (pending && !this.cardId?.trim()) {
-        this.cardId = pending;
-        this.hasTipCard = true;
-      }
     })
+  }
+
+  /**
+   * ONB-LC-01: Apply any pending QR-scan linkCode to the form fields.
+   * Called synchronously in ngOnInit so the prefill runs regardless of
+   * whether the profile HTTP call succeeds, fails, or never emits.
+   * Only prefills cardId when it is currently empty.
+   */
+  private applyPendingLinkCode(): void {
+    const pending = this.pendingLinkCodeService.get();
+    this.pendingLinkCode = pending;
+    if (pending && !this.cardId?.trim()) {
+      this.cardId = pending;
+      this.hasTipCard = true;
+    }
   }
 
   isStoreAdmin(): boolean {
