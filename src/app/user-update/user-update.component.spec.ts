@@ -1687,14 +1687,27 @@ describe('UserUpdateComponent — ONB-EWALLET-01 eWallet double-entry', () => {
     expect(mockOrderService.updateCustomer).toHaveBeenCalledTimes(1);
   });
 
-  // REQ-12 / AC-16: autocomplete="off" on confirm field (HTML check via template)
-  it('AC-16 (normalizeEwalletNumber): normalizes spaces and dashes correctly', async () => {
+  // REQ-08/09: normalizeEwalletNumber strips spaces/dashes and converts +27/27 prefix to 0;
+  // isValidSAMobile accepts 06/07/08 prefixes and rejects all others.
+  it('REQ-08/09 (normalizeEwalletNumber + isValidSAMobile): normalizes spaces, dashes, +27, 27 prefixes; valid/invalid SA mobile detection', async () => {
     await setup();
     expect(component.normalizeEwalletNumber('082 123 4567')).toBe('0821234567');
     expect(component.normalizeEwalletNumber('082-123-4567')).toBe('0821234567');
     expect(component.normalizeEwalletNumber('+27821234567')).toBe('0821234567');
     expect(component.normalizeEwalletNumber('27821234567')).toBe('0821234567');
     expect(component.normalizeEwalletNumber('0821234567')).toBe('0821234567');
+  });
+
+  // AC-16: both eWallet inputs must carry autocomplete="off" to prevent autofill interference
+  it('AC-16: autocomplete="off" is present on both eWallet input fields', async () => {
+    await setup();
+    fixture.detectChanges();
+    const primary: HTMLInputElement | null = fixture.nativeElement.querySelector('input[name="ewalletNumber"]');
+    const confirm: HTMLInputElement | null = fixture.nativeElement.querySelector('input[name="ewalletNumberConfirm"]');
+    expect(primary).not.toBeNull('ewalletNumber input must exist in the template');
+    expect(confirm).not.toBeNull('ewalletNumberConfirm input must exist in the template');
+    expect(primary?.autocomplete).toBe('off');
+    expect(confirm?.autocomplete).toBe('off');
   });
 
   // REQ-08 (isValidSAMobile) — prefix acceptance

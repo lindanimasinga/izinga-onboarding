@@ -256,11 +256,11 @@
                             (input)="onEwalletNumberChange()"
                             (blur)="onEwalletNumberBlur()"
                             [attr.aria-invalid]="(showEwalletError || showEwalletFormatError) ? 'true' : null"
-                            [attr.aria-describedby]="'ewalletNumber-error ewalletNumber-hint'">
-                        <div id="ewalletNumber-error" class="mt-2 field-error" *ngIf="showEwalletError">
+                            [attr.aria-describedby]="'ewalletNumber-required-error ewalletNumber-format-error ewalletNumber-hint'">
+                        <div id="ewalletNumber-required-error" class="mt-2 field-error" *ngIf="showEwalletError">
                             <small><strong>eWallet number is required.</strong> Enter the cellphone number for your FNB eWallet payouts.</small>
                         </div>
-                        <div id="ewalletNumber-error" class="mt-2 field-error" *ngIf="!showEwalletError && showEwalletFormatError">
+                        <div id="ewalletNumber-format-error" class="mt-2 field-error" *ngIf="!showEwalletError && showEwalletFormatError">
                             <small><strong>Invalid number.</strong> Enter a valid South African mobile number starting with 06, 07 or 08 (e.g. 0812345678).</small>
                         </div>
                         <small id="ewalletNumber-hint" class="text-muted">Enter the cellphone number that will receive your FNB eWallet payouts.</small>
@@ -279,11 +279,11 @@
                             [(ngModel)]="ewalletNumberConfirm"
                             (blur)="onEwalletConfirmBlur()"
                             [attr.aria-invalid]="(showEwalletConfirmError || showEwalletMismatchError) ? 'true' : null"
-                            [attr.aria-describedby]="'ewalletNumberConfirm-error ewalletNumberConfirm-hint'">
-                        <div id="ewalletNumberConfirm-error" class="mt-2 field-error" *ngIf="showEwalletConfirmError">
+                            [attr.aria-describedby]="'ewalletNumberConfirm-required-error ewalletNumberConfirm-mismatch-error ewalletNumberConfirm-hint'">
+                        <div id="ewalletNumberConfirm-required-error" class="mt-2 field-error" *ngIf="showEwalletConfirmError">
                             <small><strong>Please re-enter your eWallet number to confirm.</strong></small>
                         </div>
-                        <div id="ewalletNumberConfirm-error" class="mt-2 field-error" *ngIf="!showEwalletConfirmError && showEwalletMismatchError">
+                        <div id="ewalletNumberConfirm-mismatch-error" class="mt-2 field-error" *ngIf="!showEwalletConfirmError && showEwalletMismatchError">
                             <small><strong>Numbers don't match.</strong> Check both fields and try again.</small>
                         </div>
                         <small id="ewalletNumberConfirm-hint" class="text-muted" *ngIf="ewalletNumberChanged && !ewalletNumberConfirm">eWallet number changed &mdash; re-enter to confirm.</small>
