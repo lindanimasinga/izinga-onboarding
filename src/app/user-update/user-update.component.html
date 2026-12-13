@@ -198,7 +198,7 @@
                     <div *ngIf="showEmailError" class="mt-2 field-error">
                         <small><strong>Invalid email.</strong> Enter a valid email address (e.g. name@example.com).</small>
                     </div>
-                    <small class="text-muted">Used for payout notifications and receipts. Leave blank if you don't have one.</small>
+                    <small class="text-muted field-hint">Used for payout notifications and receipts. Leave blank if you don't have one.</small>
                 </div>
                 
                 <!-- New section for adding a shop or business 
@@ -263,7 +263,7 @@
                         <div id="ewalletNumber-format-error" class="mt-2 field-error" *ngIf="!showEwalletError && showEwalletFormatError">
                             <small><strong>Invalid number.</strong> Enter a valid South African mobile number starting with 06, 07 or 08 (e.g. 0812345678).</small>
                         </div>
-                        <small id="ewalletNumber-hint" class="text-muted">Enter the cellphone number that will receive your FNB eWallet payouts.</small>
+                        <small id="ewalletNumber-hint" class="text-muted field-hint">Enter the cellphone number that will receive your FNB eWallet payouts.</small>
                     </div>
 
                     <div class="mb-3">
@@ -286,7 +286,7 @@
                         <div id="ewalletNumberConfirm-mismatch-error" class="mt-2 field-error" *ngIf="!showEwalletConfirmError && showEwalletMismatchError">
                             <small><strong>Numbers don't match.</strong> Check both fields and try again.</small>
                         </div>
-                        <small id="ewalletNumberConfirm-hint" class="text-muted" *ngIf="ewalletNumberChanged && !ewalletNumberConfirm">eWallet number changed &mdash; re-enter to confirm.</small>
+                        <small id="ewalletNumberConfirm-hint" class="text-muted field-hint" *ngIf="ewalletNumberChanged && !ewalletNumberConfirm">eWallet number changed &mdash; re-enter to confirm.</small>
                     </div>
 
                     <!-- REQ-14: R3000 notice unchanged -->

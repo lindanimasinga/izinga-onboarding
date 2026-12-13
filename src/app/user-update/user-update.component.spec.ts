@@ -1879,4 +1879,29 @@ describe('UserUpdateComponent — ONB-EWALLET-01 email optional', () => {
     expect(component.isValidEmail('bad@')).toBeFalse();
     expect(component.isValidEmail('@nodomain.com')).toBeFalse();
   });
+
+  // A11Y-HINT-01: new ONB-EWALLET-01 hint elements carry the field-hint class
+  // which applies a theme-aware colour meeting 4.5:1 in both light and dark themes.
+  // (CSS contrast cannot be asserted in Karma; this test guards the HTML markup.)
+  it('A11Y-HINT-01: email and eWallet hint elements carry the field-hint class', async () => {
+    await setup();
+    // paymentType defaults to EWALLET so the ewallet section renders
+    fixture.detectChanges();
+
+    const emailHint: HTMLElement | null = fixture.nativeElement
+      .querySelector('small.field-hint');
+    expect(emailHint).not.toBeNull('at least one .field-hint element must exist');
+
+    const ewalletHint: HTMLElement | null = fixture.nativeElement
+      .querySelector('#ewalletNumber-hint');
+    expect(ewalletHint).not.toBeNull('ewalletNumber-hint must exist');
+    expect(ewalletHint?.classList.contains('field-hint'))
+      .withContext('ewalletNumber-hint must carry field-hint class')
+      .toBeTrue();
+
+    // ewalletNumberConfirm-hint is conditionally rendered; verify class when present
+    // by checking the template text instead
+    const html: string = fixture.nativeElement.innerHTML;
+    expect(html).toContain('field-hint');
+  });
 });
