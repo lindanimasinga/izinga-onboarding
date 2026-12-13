@@ -65,12 +65,24 @@ export class UserUpdateComponent implements OnDestroy {
   showRoleDescriptionError = false;
   showFirstNameError = false;
   showSurnameError = false;
+  // showEmailError is now a FORMAT-only error — email is optional (REQ-18).
+  // Set true when the driver types a non-empty, invalid email address.
   showEmailError = false;
   showCityError = false;
   showBankNameError = false;
   showAccountTypeError = false;
   showBranchCodeError = false;
   showBankPhoneError = false;
+
+  // eWallet double-entry fields (REQ-01..REQ-16)
+  ewalletNumber = '';
+  ewalletNumberConfirm = '';
+  /** True after the primary eWallet field was edited — shows "re-enter to confirm" helper. */
+  ewalletNumberChanged = false;
+  showEwalletError = false;      // primary field empty on save
+  showEwalletConfirmError = false; // confirm field empty on save
+  showEwalletFormatError = false;  // invalid SA mobile format (on blur or save)
+  showEwalletMismatchError = false; // confirm does not match primary
 
   // Whole-request submit failure (backend rejection or network error)
   submitErrorMessage: string | undefined;
@@ -126,8 +138,18 @@ export class UserUpdateComponent implements OnDestroy {
       // shop flow's auto-selected store-owner type when the config loaded first).
       this.roleDescription = user.description || this.roleDescription
       this.city = user.address
-      this.ewallet = user.mobileNumber
       this.paymentType = user.bank.type == 'EWALLET' ? "EWALLET" : "BANK_ACC"
+      // REQ-02: pre-populate eWallet fields ONLY from saved bank.accountId when type is EWALLET.
+      // The login mobileNumber is NEVER used as a population source (REQ-01, REQ-02).
+      if (user.bank.type === 'EWALLET' && user.bank.accountId) {
+        const normalised = this.normalizeEwalletNumber(user.bank.accountId);
+        this.ewalletNumber = normalised;
+        this.ewalletNumberConfirm = normalised;
+        // REQ-03: flag format error on load if the saved value is invalid
+        if (!this.isValidSAMobile(normalised)) {
+          this.showEwalletFormatError = true;
+        }
+      }
       // Default bank.phone to mobileNumber if not already set (backend requires this field)
       if (!this.userProfile.bank.phone) {
         this.userProfile.bank.phone = this.userProfile.mobileNumber || ''
@@ -158,6 +180,10 @@ export class UserUpdateComponent implements OnDestroy {
     this.showAccountTypeError = false;
     this.showBranchCodeError = false;
     this.showBankPhoneError = false;
+    this.showEwalletError = false;
+    this.showEwalletConfirmError = false;
+    this.showEwalletFormatError = false;
+    this.showEwalletMismatchError = false;
     this.submitErrorMessage = undefined;
     this.cardLinkErrorMessage = undefined;
     if (!this.profilePictureUploaded) {
@@ -177,13 +203,20 @@ export class UserUpdateComponent implements OnDestroy {
       this.showSurnameError = true;
       return;
     }
-    if (!this.userProfile.emailAddress?.trim()) {
-      this.showEmailError = true;
-      return;
+    // REQ-19: email is optional — only validate format when non-empty (REQ-20)
+    if (this.userProfile.emailAddress?.trim()) {
+      if (!this.isValidEmail(this.userProfile.emailAddress.trim())) {
+        this.showEmailError = true;
+        return;
+      }
     }
     if (!this.city?.trim()) {
       this.showCityError = true;
       return;
+    }
+    if (this.paymentType === 'EWALLET') {
+      if (!this.validateEwalletFields()) return;
+      this.applyEwalletToProfile();
     }
     if (this.paymentType === 'BANK_ACC') {
       if (!this.selectedBankConfig) {
@@ -209,6 +242,10 @@ export class UserUpdateComponent implements OnDestroy {
     }
     this.syncAddressCoordinates()
     this.userProfile.description = this.roleDescription
+    // REQ-21: blank email must be sent as null, not "" (empty string causes 400 from backend)
+    if (!this.userProfile.emailAddress?.trim()) {
+      (this.userProfile as any).emailAddress = null;
+    }
 
     // For the business/shop flow, assign STORE_ADMIN directly rather than relying
     // on a UserConfig lookup. The UserConfig HTTP response may not have returned
@@ -304,6 +341,10 @@ export class UserUpdateComponent implements OnDestroy {
     this.showAccountTypeError = false;
     this.showBranchCodeError = false;
     this.showBankPhoneError = false;
+    this.showEwalletError = false;
+    this.showEwalletConfirmError = false;
+    this.showEwalletFormatError = false;
+    this.showEwalletMismatchError = false;
     this.submitErrorMessage = undefined;
     this.cardLinkErrorMessage = undefined;
     if (!this.roleDescription?.trim()) {
@@ -318,13 +359,20 @@ export class UserUpdateComponent implements OnDestroy {
       this.showSurnameError = true;
       return;
     }
-    if (!this.userProfile.emailAddress?.trim()) {
-      this.showEmailError = true;
-      return;
+    // REQ-19: email is optional — only validate format when non-empty (REQ-20)
+    if (this.userProfile.emailAddress?.trim()) {
+      if (!this.isValidEmail(this.userProfile.emailAddress.trim())) {
+        this.showEmailError = true;
+        return;
+      }
     }
     if (!this.city?.trim()) {
       this.showCityError = true;
       return;
+    }
+    if (this.paymentType === 'EWALLET') {
+      if (!this.validateEwalletFields()) return;
+      this.applyEwalletToProfile();
     }
     if (this.paymentType === 'BANK_ACC') {
       if (!this.selectedBankConfig) {
@@ -351,10 +399,14 @@ export class UserUpdateComponent implements OnDestroy {
     this.syncAddressCoordinates()
     this.userProfile.description = this.roleDescription
     this.userProfile.role = this.isStoreAdmin() ? UserProfile.RoleEnum.STOREADMIN : this.userConfig.find(config => config.label === this.roleDescription)?.userRole || UserProfile.RoleEnum.CUSTOMER
-    
+    // REQ-21: blank email must be sent as null, not "" (empty string causes 400 from backend)
+    if (!this.userProfile.emailAddress?.trim()) {
+      (this.userProfile as any).emailAddress = null;
+    }
+
     // Ensure tags field is initialized
     this.addDynamicFieldsToProfile();
-    
+
     console.log(`creating customer ${this.userProfile.id} ${this.userProfile.address} ${this.userProfile.description}`)
     console.log('User profile tags:', this.userProfile.tag);
 
@@ -488,6 +540,19 @@ export class UserUpdateComponent implements OnDestroy {
     this.userProfile.bank.phone = value
   }
 
+  /**
+   * Called from the template on (blur) of the email field.
+   * REQ-20: format validation only when non-empty; never fires on an empty field.
+   */
+  onEmailBlur(): void {
+    this.showEmailError = false;
+    if (this.userProfile.emailAddress?.trim()) {
+      if (!this.isValidEmail(this.userProfile.emailAddress.trim())) {
+        this.showEmailError = true;
+      }
+    }
+  }
+
   findCustomer() {
     this.izingaOrderManager.getCustomerByPhoneNumber(this.userProfile.mobileNumber!)
     .pipe(
@@ -510,12 +575,167 @@ export class UserUpdateComponent implements OnDestroy {
     })
   }
 
+  // REQ-04, REQ-05: called when eWallet tab is selected (or re-selected after toggling).
+  // Never populates fields from mobileNumber (REQ-01, REQ-02).
   ewalletSelected() {
-    this.paymentType = 'EWALLET'
-    this.userProfile.bank.type = 'EWALLET'
-    this.userProfile.bank.accountId = this.userProfile.mobileNumber!
-    this.userProfile.bank.name = 'fnb'
-    this.userProfile.bank.branchCode = '250655'
+    this.paymentType = 'EWALLET';
+    // REQ-04: check the SAVED bank type from the loaded profile, not the type we're about to set,
+    // so toggling Bank Account → eWallet restores when the original was EWALLET, not always.
+    const savedBankType = this.storageService.userProfile?.bank?.type;
+    const savedAccountId = this.storageService.userProfile?.bank?.accountId;
+    this.userProfile.bank.type = 'EWALLET';
+    this.userProfile.bank.name = 'fnb';
+    this.userProfile.bank.branchCode = '250655';
+    if (savedBankType === 'EWALLET' && savedAccountId) {
+      const normalised = this.normalizeEwalletNumber(savedAccountId);
+      this.ewalletNumber = normalised;
+      this.ewalletNumberConfirm = normalised;
+      this.ewalletNumberChanged = false;
+    } else {
+      // No saved EWALLET accountId — start fresh (new user, or previous type was BANK_ACC).
+      this.ewalletNumber = '';
+      this.ewalletNumberConfirm = '';
+      this.ewalletNumberChanged = false;
+    }
+    // Clear all eWallet errors on toggle
+    this.showEwalletError = false;
+    this.showEwalletConfirmError = false;
+    this.showEwalletFormatError = false;
+    this.showEwalletMismatchError = false;
+  }
+
+  /**
+   * Called from the template on every (input) event on the primary eWallet number field.
+   * REQ-05: editing the primary field must immediately clear the confirm field.
+   */
+  onEwalletNumberChange(): void {
+    this.ewalletNumberConfirm = '';
+    this.ewalletNumberChanged = true;
+    // Clear confirm-related errors; format error will re-fire on blur.
+    this.showEwalletMismatchError = false;
+    this.showEwalletConfirmError = false;
+  }
+
+  /**
+   * Called from the template on (blur) of the primary eWallet Number field.
+   * REQ-08: validate SA mobile format on blur.
+   */
+  onEwalletNumberBlur(): void {
+    this.showEwalletFormatError = false;
+    if (this.ewalletNumber.trim()) {
+      const normalised = this.normalizeEwalletNumber(this.ewalletNumber.trim());
+      if (!this.isValidSAMobile(normalised)) {
+        this.showEwalletFormatError = true;
+      }
+    }
+  }
+
+  /**
+   * Called from the template on (blur) of the Confirm eWallet Number field.
+   * REQ-07: check mismatch on confirm blur.
+   */
+  onEwalletConfirmBlur(): void {
+    this.showEwalletMismatchError = false;
+    if (this.ewalletNumberConfirm.trim()) {
+      const primary = this.normalizeEwalletNumber(this.ewalletNumber.trim());
+      const confirm = this.normalizeEwalletNumber(this.ewalletNumberConfirm.trim());
+      if (primary !== confirm) {
+        this.showEwalletMismatchError = true;
+      }
+    }
+  }
+
+  /**
+   * Normalises a SA mobile number to 0XXXXXXXXX format.
+   * Strips spaces, dashes; converts +27 or 27 prefix to 0.
+   * REQ-08, REQ-09.
+   */
+  normalizeEwalletNumber(value: string): string {
+    if (!value) return '';
+    // Strip spaces and dashes
+    let v = value.replace(/[\s-]/g, '');
+    // +27XXXXXXXXX → 0XXXXXXXXX
+    if (v.startsWith('+27')) return '0' + v.slice(3);
+    // 27XXXXXXXXX → 0XXXXXXXXX (only if not already starting with 0)
+    if (v.startsWith('27') && !v.startsWith('0')) return '0' + v.slice(2);
+    return v;
+  }
+
+  /**
+   * Returns true if the normalised number is a valid SA mobile: 0[678]XXXXXXXX (10 digits).
+   * REQ-08.
+   */
+  isValidSAMobile(normalised: string): boolean {
+    return /^0[678]\d{8}$/.test(normalised);
+  }
+
+  /**
+   * Returns true if the string is a plausible email format.
+   * REQ-20: triggered only when field is non-empty.
+   */
+  isValidEmail(email: string): boolean {
+    return /\S+@\S+\.\S+/.test(email);
+  }
+
+  /**
+   * Runs all eWallet field validations on save (REQ-06, REQ-07, REQ-08).
+   * Sets error flags and returns false if validation fails.
+   */
+  private validateEwalletFields(): boolean {
+    this.showEwalletError = false;
+    this.showEwalletConfirmError = false;
+    this.showEwalletFormatError = false;
+    this.showEwalletMismatchError = false;
+
+    let valid = true;
+
+    if (!this.ewalletNumber.trim()) {
+      this.showEwalletError = true;
+      valid = false;
+    } else {
+      const normalised = this.normalizeEwalletNumber(this.ewalletNumber.trim());
+      if (!this.isValidSAMobile(normalised)) {
+        this.showEwalletFormatError = true;
+        valid = false;
+      }
+    }
+
+    if (!this.ewalletNumberConfirm.trim()) {
+      this.showEwalletConfirmError = true;
+      valid = false;
+    } else if (valid) {
+      // Only check mismatch when primary is valid
+      const primary = this.normalizeEwalletNumber(this.ewalletNumber.trim());
+      const confirm = this.normalizeEwalletNumber(this.ewalletNumberConfirm.trim());
+      if (primary !== confirm) {
+        this.showEwalletMismatchError = true;
+        valid = false;
+      }
+    }
+
+    if (!valid) {
+      // Focus the first errored field (REQ design spec: focus management on save)
+      if (this.showEwalletError || this.showEwalletFormatError) {
+        document.getElementById('ewalletNumber')?.focus();
+      } else if (this.showEwalletConfirmError || this.showEwalletMismatchError) {
+        document.getElementById('ewalletNumberConfirm')?.focus();
+      }
+    }
+    return valid;
+  }
+
+  /**
+   * Applies validated eWallet number to userProfile.bank (REQ-09, REQ-10, REQ-13).
+   * Called only after validateEwalletFields() returns true.
+   */
+  private applyEwalletToProfile(): void {
+    const normalised = this.normalizeEwalletNumber(this.ewalletNumber.trim());
+    this.userProfile.bank.type = 'EWALLET';
+    this.userProfile.bank.name = 'fnb';
+    this.userProfile.bank.branchCode = '250655';
+    this.userProfile.bank.accountId = normalised;
+    // REQ-10: bank.phone must remain the login mobileNumber — do not override here.
+    this.userProfile.bank.phone = this.userProfile.mobileNumber || this.userProfile.bank.phone || '';
   }
 
   onBankSelected(bankConfig: BankConfig): void {

@@ -267,13 +267,15 @@ export class DashboardComponent {
   }
 
   /**
-   * Returns true when the six core profile fields that the backend requires on
+   * Returns true when the five core profile fields that the backend requires on
    * every user PATCH are all non-blank.  A blank value for any of these causes a
    * 400 "X is required" error when TermsConditionsComponent tries to write
    * icaAccepted / termsAccepted, stranding the user on the agreement screen.
    *
-   * Fields checked: name, surname, emailAddress, address, mobileNumber, imageUrl.
-   * These are the same fields validated by UserProfileService.validateUserProfileForUpdate
+   * Fields checked: name, surname, address, mobileNumber, imageUrl.
+   * emailAddress is intentionally excluded — it is now optional (REQ-25 / ONB-EWALLET-01).
+   * Including it caused an infinite redirect loop for drivers with no email address.
+   * These are the fields validated by UserProfileService.validateUserProfileForUpdate
    * in ijudi-api.  Bank fields are excluded — they are validated conditionally and
    * separately by the backend, and are not required to save the agreement acceptance.
    *
@@ -281,7 +283,7 @@ export class DashboardComponent {
    */
   private isProfileCompleteForTerms(user: UserProfile): boolean {
     const requiredFields: (keyof UserProfile)[] = [
-      'name', 'surname', 'emailAddress', 'address', 'mobileNumber', 'imageUrl'
+      'name', 'surname', 'address', 'mobileNumber', 'imageUrl'
     ];
     return requiredFields.every(field => {
       const value = user[field];

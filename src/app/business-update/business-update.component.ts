@@ -355,6 +355,12 @@ export class BusinessUpdateComponent implements OnInit, OnDestroy {
       this.shop.icaVersion = userProfile.icaVersion;
     }
 
+    // REQ-26: blank store email must be sent as null, not "" — blank strings cause
+    // the 5pm payout email job to throw MailerSend 422 and abort the full send loop.
+    if (!this.shop.emailAddress?.trim()) {
+      (this.shop as any).emailAddress = null;
+    }
+
     var call = this.selectedFile ? this.uploadImage() : of("")
       call.pipe(
         mergeMap(() => this.shop.id ? this.izingaOrderManagementService.updateStore(this.shop) : this.izingaOrderManagementService.createStore(this.shop)),
