@@ -1007,3 +1007,97 @@ describe('BusinessUpdateComponent — Bug #12 shortName recalculation', () => {
     expect(sentShop.shortName).toBe('Cafe_and_Bistro');
   });
 });
+
+// ---------------------------------------------------------------------------
+// ONB-EWALLET-01 — REQ-26 email null-normalisation (AC-24)
+// Blank / empty shop.emailAddress must arrive at createStore and updateStore
+// as null (not ""), so the nightly payout-email job never sees an empty string
+// and throws a MailerSend 422 that aborts the full send loop.
+// ---------------------------------------------------------------------------
+
+describe('BusinessUpdateComponent — AC-24 email null-normalisation (ONB-EWALLET-01)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  // Helper: ICA-accepted profile required for new-store path to avoid redirect
+  function icaProfile(): any {
+    return {
+      id: 'user-1',
+      role: 'STORE_ADMIN',
+      icaAccepted: true,
+      icaAcceptedDate: new Date(),
+      icaVersion: TermsConditionsComponent.MERCHANT_ICA_VERSION
+    };
+  }
+
+  // AC-24a: blank emailAddress → createStore receives emailAddress: null
+  it('AC-24a: blank shop.emailAddress is normalised to null before createStore is called', () => {
+    const { component, orderSvc, storageSvc } = buildComponent();
+    storageSvc.userProfile = icaProfile();
+    component.shop.id = undefined;
+    component.shop.ownerId = 'user-1';
+    component.shop.featuredExpiry = new Date();
+    (component.shop as any).emailAddress = '';
+    component.selectedFile = null;
+
+    orderSvc.createStore.and.returnValue(of({ id: 'new-store-1', stockList: [] } as any));
+    component.registerBusinessAndStock();
+
+    expect(orderSvc.createStore).toHaveBeenCalled();
+    const sentShop: StoreProfile = orderSvc.createStore.calls.mostRecent().args[0];
+    expect((sentShop as any).emailAddress).toBeNull();
+  });
+
+  // AC-24b: blank emailAddress → updateStore receives emailAddress: null
+  it('AC-24b: blank shop.emailAddress is normalised to null before updateStore is called', () => {
+    const { component, orderSvc } = buildComponent();
+    spyOn(component as any, 'reloadPage').and.callFake(() => {});
+    component.shop.id = 'existing-store-1';
+    component.shop.ownerId = 'user-1';
+    component.shop.featuredExpiry = new Date();
+    (component.shop as any).emailAddress = '';
+    component.selectedFile = null;
+
+    orderSvc.updateStore.and.returnValue(of({ id: 'existing-store-1', stockList: [] } as any));
+    component.registerBusinessAndStock();
+
+    expect(orderSvc.updateStore).toHaveBeenCalled();
+    const sentShop: StoreProfile = orderSvc.updateStore.calls.mostRecent().args[0];
+    expect((sentShop as any).emailAddress).toBeNull();
+  });
+
+  // AC-24c: valid emailAddress is preserved unchanged on the create path
+  it('AC-24c: valid shop.emailAddress is preserved unchanged in the createStore payload', () => {
+    const { component, orderSvc, storageSvc } = buildComponent();
+    storageSvc.userProfile = icaProfile();
+    component.shop.id = undefined;
+    component.shop.ownerId = 'user-1';
+    component.shop.featuredExpiry = new Date();
+    (component.shop as any).emailAddress = 'owner@example.com';
+    component.selectedFile = null;
+
+    orderSvc.createStore.and.returnValue(of({ id: 'new-store-1', stockList: [] } as any));
+    component.registerBusinessAndStock();
+
+    expect(orderSvc.createStore).toHaveBeenCalled();
+    const sentShop: StoreProfile = orderSvc.createStore.calls.mostRecent().args[0];
+    expect((sentShop as any).emailAddress).toBe('owner@example.com');
+  });
+
+  // AC-24d: valid emailAddress is preserved unchanged on the update path
+  it('AC-24d: valid shop.emailAddress is preserved unchanged in the updateStore payload', () => {
+    const { component, orderSvc } = buildComponent();
+    spyOn(component as any, 'reloadPage').and.callFake(() => {});
+    component.shop.id = 'existing-store-1';
+    component.shop.ownerId = 'user-1';
+    component.shop.featuredExpiry = new Date();
+    (component.shop as any).emailAddress = 'owner@example.com';
+    component.selectedFile = null;
+
+    orderSvc.updateStore.and.returnValue(of({ id: 'existing-store-1', stockList: [] } as any));
+    component.registerBusinessAndStock();
+
+    expect(orderSvc.updateStore).toHaveBeenCalled();
+    const sentShop: StoreProfile = orderSvc.updateStore.calls.mostRecent().args[0];
+    expect((sentShop as any).emailAddress).toBe('owner@example.com');
+  });
+});

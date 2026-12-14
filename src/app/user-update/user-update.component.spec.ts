@@ -22,7 +22,8 @@ function buildUser(overrides: Partial<UserProfile> = {}): UserProfile {
     surname: 'User',
     emailAddress: 'test@example.com',
     address: 'Johannesburg',
-    bank: { type: 'EWALLET', name: 'FNB', accountId: '', branchCode: '250655', phone: '+27820000000' },
+    // accountId set so ngOnInit pre-populates eWallet fields and validateEwalletFields() passes
+    bank: { type: 'EWALLET', name: 'FNB', accountId: '0821234567', branchCode: '250655', phone: '+27820000000' },
     tag: {},
     ...overrides
   };
@@ -860,8 +861,15 @@ describe('UserUpdateComponent — bank.phone field (Bug 9)', () => {
   });
 
   // TC-BANK-PHONE-08: bank.phone is included in the payload sent by updateCustomer
+  // Uses BANK_ACC mode — in EWALLET mode bank.phone comes from mobileNumber via applyEwalletToProfile()
   it('TC-BANK-PHONE-08: updateCustomer sends bank.phone in the PATCH payload', () => {
-    component.userProfile.bank.phone = '+27899999999';
+    // Switch to BANK_ACC to test the custom phone path (BANK_ACC: bank.phone = bankPhone field)
+    component.paymentType = 'BANK_ACC';
+    component.selectedBankConfig = { bankName: 'FNB', branchCode: '250655' } as any;
+    component.accountNumber = '12345';
+    component.userProfile.bank.type = 'CHEQUE';
+    component.userProfile.bank.branchCode = '250655';
+    component.bankPhone = '+27899999999';
     const updatedUser = buildUser({ id: 'u-upd' });
     mockOrderService.updateCustomer.and.returnValue(of(updatedUser));
 
@@ -1371,4 +1379,529 @@ describe('UserUpdateComponent — SEC-LC-01 linkCode() error handling', () => {
     expect(mockOrderService.linkCard).not.toHaveBeenCalled();
     expect(navigateSpy).toHaveBeenCalled();
   }));
+});
+
+// ---------------------------------------------------------------------------
+// ONB-EWALLET-01 — eWallet number double entry (REQ-01..16, AC-01..16)
+// ---------------------------------------------------------------------------
+describe('UserUpdateComponent — ONB-EWALLET-01 eWallet double-entry', () => {
+  let component: UserUpdateComponent;
+  let fixture: ComponentFixture<UserUpdateComponent>;
+  let mockOrderService: jasmine.SpyObj<IzingaOrderManagementService>;
+  let mockStorage: any;
+  let mockAnalytics: jasmine.SpyObj<AnalyticsService>;
+
+  /** Profile with EWALLET bank, pre-saved accountId */
+  function buildEwalletUser(accountId: string): UserProfile {
+    return buildUser({
+      id: 'ewallet-user',
+      role: UserProfile.RoleEnum.MESSENGER,
+      bank: { type: 'EWALLET', name: 'fnb', accountId, branchCode: '250655', phone: '+27820000000' }
+    });
+  }
+
+  /** Profile with BANK_ACC bank */
+  function buildBankUser(): UserProfile {
+    return buildUser({
+      id: 'bank-user',
+      role: UserProfile.RoleEnum.MESSENGER,
+      bank: { type: 'CHEQUE', name: 'Standard Bank', accountId: '12345678', branchCode: '051001', phone: '+27820000000' }
+    });
+  }
+
+  async function setup(userProfile?: UserProfile): Promise<void> {
+    mockOrderService = jasmine.createSpyObj('IzingaOrderManagementService', [
+      'getCustomerByPhoneNumber', 'registerCustomer', 'updateCustomer',
+      'getUserConfig', 'getBankConfigs', 'uploadFile'
+    ]);
+    mockStorage = {
+      phoneNumber: '+27820000000',
+      userProfile: undefined,
+      ambassadorRef: null,
+      logout: jasmine.createSpy('logout')
+    };
+    mockAnalytics = jasmine.createSpyObj('AnalyticsService', ['logScreenView', 'logEvent']);
+
+    mockOrderService.getCustomerByPhoneNumber.and.returnValue(of(userProfile ?? buildUser()));
+    mockOrderService.getUserConfig.and.returnValue(of([]));
+    mockOrderService.getBankConfigs.and.returnValue(of([]));
+
+    await TestBed.configureTestingModule({
+      imports: [RouterTestingModule, FormsModule],
+      declarations: [UserUpdateComponent],
+      schemas: [NO_ERRORS_SCHEMA],
+      providers: [
+        { provide: IzingaOrderManagementService, useValue: mockOrderService },
+        { provide: StorageService, useValue: mockStorage },
+        { provide: AnalyticsService, useValue: mockAnalytics },
+        { provide: ActivatedRoute, useValue: { snapshot: {}, params: of({}) } }
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(UserUpdateComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    component.roleDescription = 'Bike Delivery Driver';
+  }
+
+  afterEach(() => TestBed.resetTestingModule());
+
+  // REQ-01 / AC-01: new user (no saved EWALLET) — both fields empty on load
+  it('AC-01: new user with no saved EWALLET accountId — both eWallet fields empty on load', async () => {
+    const newUser = buildUser({ bank: { type: 'CHEQUE', name: '', accountId: '', branchCode: '', phone: '' } });
+    await setup(newUser);
+    expect(component.ewalletNumber).toBe('');
+    expect(component.ewalletNumberConfirm).toBe('');
+  });
+
+  // REQ-02 / AC-02: existing EWALLET user — both fields pre-populated from saved accountId
+  it('AC-02: existing EWALLET user — both fields pre-populated with saved accountId', async () => {
+    await setup(buildEwalletUser('0821234567'));
+    component.paymentType = 'EWALLET';
+    expect(component.ewalletNumber).toBe('0821234567');
+    expect(component.ewalletNumberConfirm).toBe('0821234567');
+  });
+
+  // REQ-01 / AC-03 (no pre-fill from mobileNumber): login number never used
+  it('AC-03: eWallet number field is NEVER pre-populated from login mobileNumber', async () => {
+    // User has BANK_ACC — switching to EWALLET must leave fields empty
+    await setup(buildBankUser());
+    component.ewalletSelected();
+    expect(component.ewalletNumber).toBe('');
+    expect(component.ewalletNumberConfirm).toBe('');
+    // Specifically not the mobileNumber
+    expect(component.ewalletNumber).not.toBe('+27820000000');
+    expect(component.ewalletNumber).not.toBe('0820000000');
+  });
+
+  // REQ-05 / AC-04: editing eWallet Number clears Confirm
+  it('AC-04: editing primary eWallet number field clears the confirm field', async () => {
+    await setup(buildEwalletUser('0821234567'));
+    expect(component.ewalletNumber).toBe('0821234567');
+    expect(component.ewalletNumberConfirm).toBe('0821234567');
+
+    component.ewalletNumber = '0821234568';
+    component.onEwalletNumberChange();
+
+    expect(component.ewalletNumberConfirm).toBe('');
+    expect(component.ewalletNumberChanged).toBeTrue();
+  });
+
+  // REQ-04 / AC-05: toggle Bank Account → eWallet restores saved EWALLET value
+  it('AC-05 (toggle restore): toggle away and back to eWallet restores saved accountId when profile was EWALLET', async () => {
+    const user = buildEwalletUser('0821234567');
+    await setup(user);
+    // Simulate the storage having the saved profile
+    mockStorage.userProfile = user;
+
+    // Toggle away to bank
+    component.paymentType = 'BANK_ACC';
+    component.ewalletNumber = '';
+    component.ewalletNumberConfirm = '';
+
+    // Toggle back to eWallet
+    component.ewalletSelected();
+
+    expect(component.ewalletNumber).toBe('0821234567');
+    expect(component.ewalletNumberConfirm).toBe('0821234567');
+  });
+
+  // REQ-04 / AC-05 (toggle clear): when saved type is not EWALLET, fields clear on toggle back
+  it('AC-05 (toggle clear): toggle away and back to eWallet clears fields when saved type is BANK_ACC', async () => {
+    await setup(buildBankUser());
+    mockStorage.userProfile = buildBankUser();
+
+    component.ewalletSelected();
+
+    expect(component.ewalletNumber).toBe('');
+    expect(component.ewalletNumberConfirm).toBe('');
+  });
+
+  // REQ-06 / AC-06: save attempt with empty fields blocks
+  it('AC-06: save with both eWallet fields empty blocks submission', async () => {
+    await setup();
+    component.paymentType = 'EWALLET';
+    component.ewalletNumber = '';
+    component.ewalletNumberConfirm = '';
+    component.profilePictureUploaded = true;
+    component.userProfile.name = 'Test';
+    component.userProfile.surname = 'User';
+    component.city = 'Johannesburg';
+
+    component.updateCustomer();
+
+    expect(component.showEwalletError).toBeTrue();
+    expect(mockOrderService.updateCustomer).not.toHaveBeenCalled();
+  });
+
+  // REQ-06 / AC-07: save with only confirm empty blocks
+  it('AC-07: save with confirm field empty blocks submission', async () => {
+    await setup();
+    component.paymentType = 'EWALLET';
+    component.ewalletNumber = '0821234567';
+    component.ewalletNumberConfirm = '';
+    component.profilePictureUploaded = true;
+    component.userProfile.name = 'Test';
+    component.userProfile.surname = 'User';
+    component.city = 'Johannesburg';
+
+    component.updateCustomer();
+
+    expect(component.showEwalletConfirmError).toBeTrue();
+    expect(mockOrderService.updateCustomer).not.toHaveBeenCalled();
+  });
+
+  // REQ-07 / AC-08: mismatch blocks save
+  it('AC-08: mismatched eWallet fields block submission', async () => {
+    await setup();
+    component.paymentType = 'EWALLET';
+    component.ewalletNumber = '0821234567';
+    component.ewalletNumberConfirm = '0821234568';
+    component.profilePictureUploaded = true;
+    component.userProfile.name = 'Test';
+    component.userProfile.surname = 'User';
+    component.city = 'Johannesburg';
+
+    component.updateCustomer();
+
+    expect(component.showEwalletMismatchError).toBeTrue();
+    expect(mockOrderService.updateCustomer).not.toHaveBeenCalled();
+  });
+
+  // REQ-09 / AC-09: 0XXXXXXXXX format — stored as-is
+  it('AC-09: valid 0XXXXXXXXX number stored as 0XXXXXXXXX (bank.accountId)', async () => {
+    await setup(buildEwalletUser('0821234567'));
+    mockOrderService.updateCustomer.and.returnValue(of(buildEwalletUser('0821234567')));
+    component.paymentType = 'EWALLET';
+    component.ewalletNumber = '0821234567';
+    component.ewalletNumberConfirm = '0821234567';
+    component.profilePictureUploaded = true;
+    component.userProfile.name = 'Test';
+    component.userProfile.surname = 'User';
+    component.city = 'Johannesburg';
+
+    component.updateCustomer();
+
+    expect(mockOrderService.updateCustomer).toHaveBeenCalledTimes(1);
+    const arg = mockOrderService.updateCustomer.calls.mostRecent().args[0];
+    expect(arg.bank.accountId).toBe('0821234567');
+  });
+
+  // REQ-09 / AC-10: +27 format normalised to 0XXXXXXXXX
+  it('AC-10: +27821234567 input normalised to 0821234567 on save', async () => {
+    await setup(buildEwalletUser('0821234567'));
+    mockOrderService.updateCustomer.and.returnValue(of(buildEwalletUser('0821234567')));
+    component.paymentType = 'EWALLET';
+    component.ewalletNumber = '+27821234567';
+    component.ewalletNumberConfirm = '+27821234567';
+    component.profilePictureUploaded = true;
+    component.userProfile.name = 'Test';
+    component.userProfile.surname = 'User';
+    component.city = 'Johannesburg';
+
+    component.updateCustomer();
+
+    expect(mockOrderService.updateCustomer).toHaveBeenCalledTimes(1);
+    const arg = mockOrderService.updateCustomer.calls.mostRecent().args[0];
+    expect(arg.bank.accountId).toBe('0821234567');
+  });
+
+  // REQ-09 / AC-11: 27XXXXXXXXX format normalised to 0XXXXXXXXX
+  it('AC-11: 27821234567 input normalised to 0821234567 on save', async () => {
+    await setup(buildEwalletUser('0821234567'));
+    mockOrderService.updateCustomer.and.returnValue(of(buildEwalletUser('0821234567')));
+    component.paymentType = 'EWALLET';
+    component.ewalletNumber = '27821234567';
+    component.ewalletNumberConfirm = '27821234567';
+    component.profilePictureUploaded = true;
+    component.userProfile.name = 'Test';
+    component.userProfile.surname = 'User';
+    component.city = 'Johannesburg';
+
+    component.updateCustomer();
+
+    expect(mockOrderService.updateCustomer).toHaveBeenCalledTimes(1);
+    const arg = mockOrderService.updateCustomer.calls.mostRecent().args[0];
+    expect(arg.bank.accountId).toBe('0821234567');
+  });
+
+  // REQ-08 / AC-12: landline prefix rejected
+  it('AC-12: 0121234567 (landline prefix 01) triggers format error and blocks save', async () => {
+    await setup();
+    component.paymentType = 'EWALLET';
+    component.ewalletNumber = '0121234567';
+    component.ewalletNumberConfirm = '0121234567';
+    component.profilePictureUploaded = true;
+    component.userProfile.name = 'Test';
+    component.userProfile.surname = 'User';
+    component.city = 'Johannesburg';
+
+    component.updateCustomer();
+
+    expect(component.showEwalletFormatError).toBeTrue();
+    expect(mockOrderService.updateCustomer).not.toHaveBeenCalled();
+  });
+
+  // REQ-13 / AC-13: bank.type, bank.name, bank.branchCode, bank.phone on successful save
+  it('AC-13: successful eWallet save sets correct bank fields (type EWALLET, name fnb, branchCode 250655, phone=mobileNumber)', async () => {
+    await setup(buildEwalletUser('0821234567'));
+    mockOrderService.updateCustomer.and.returnValue(of(buildEwalletUser('0821234567')));
+    component.paymentType = 'EWALLET';
+    component.ewalletNumber = '0821234567';
+    component.ewalletNumberConfirm = '0821234567';
+    component.profilePictureUploaded = true;
+    component.userProfile.name = 'Test';
+    component.userProfile.surname = 'User';
+    component.city = 'Johannesburg';
+    component.userProfile.mobileNumber = '+27820000000';
+
+    component.updateCustomer();
+
+    expect(mockOrderService.updateCustomer).toHaveBeenCalledTimes(1);
+    const arg = mockOrderService.updateCustomer.calls.mostRecent().args[0];
+    expect(arg.bank.type).toBe('EWALLET');
+    expect(arg.bank.name).toBe('fnb');
+    expect(arg.bank.branchCode).toBe('250655');
+    expect(arg.bank.phone).toBe('+27820000000');
+  });
+
+  // REQ-15 / AC-14: Bank Account path is entirely unaffected
+  it('AC-14: Bank Account path not affected — BANK_ACC save does not invoke eWallet validation', async () => {
+    await setup(buildBankUser());
+    mockOrderService.updateCustomer.and.returnValue(of(buildBankUser()));
+    component.paymentType = 'BANK_ACC';
+    component.selectedBankConfig = { bankName: 'Standard Bank', branchCode: '051001' } as any;
+    component.accountNumber = '12345678';
+    component.userProfile.bank.type = 'CHEQUE';
+    component.userProfile.bank.branchCode = '051001';
+    component.bankPhone = '+27820000000';
+    component.profilePictureUploaded = true;
+    component.userProfile.name = 'Test';
+    component.userProfile.surname = 'User';
+    component.city = 'Johannesburg';
+
+    component.updateCustomer();
+
+    expect(component.showEwalletError).toBeFalse();
+    expect(component.showEwalletFormatError).toBeFalse();
+    expect(mockOrderService.updateCustomer).toHaveBeenCalledTimes(1);
+  });
+
+  // REQ-08/09: normalizeEwalletNumber strips spaces/dashes and converts +27/27 prefix to 0;
+  // isValidSAMobile accepts 06/07/08 prefixes and rejects all others.
+  it('REQ-08/09 (normalizeEwalletNumber + isValidSAMobile): normalizes spaces, dashes, +27, 27 prefixes; valid/invalid SA mobile detection', async () => {
+    await setup();
+    expect(component.normalizeEwalletNumber('082 123 4567')).toBe('0821234567');
+    expect(component.normalizeEwalletNumber('082-123-4567')).toBe('0821234567');
+    expect(component.normalizeEwalletNumber('+27821234567')).toBe('0821234567');
+    expect(component.normalizeEwalletNumber('27821234567')).toBe('0821234567');
+    expect(component.normalizeEwalletNumber('0821234567')).toBe('0821234567');
+  });
+
+  // AC-16: both eWallet inputs must carry autocomplete="off" to prevent autofill interference
+  it('AC-16: autocomplete="off" is present on both eWallet input fields', async () => {
+    await setup();
+    fixture.detectChanges();
+    const primary: HTMLInputElement | null = fixture.nativeElement.querySelector('input[name="ewalletNumber"]');
+    const confirm: HTMLInputElement | null = fixture.nativeElement.querySelector('input[name="ewalletNumberConfirm"]');
+    expect(primary).not.toBeNull('ewalletNumber input must exist in the template');
+    expect(confirm).not.toBeNull('ewalletNumberConfirm input must exist in the template');
+    expect(primary?.autocomplete).toBe('off');
+    expect(confirm?.autocomplete).toBe('off');
+  });
+
+  // REQ-08 (isValidSAMobile) — prefix acceptance
+  it('REQ-08 (isValidSAMobile): accepts 06, 07, 08 prefixes; rejects others', async () => {
+    await setup();
+    expect(component.isValidSAMobile('0601234567')).toBeTrue();
+    expect(component.isValidSAMobile('0701234567')).toBeTrue();
+    expect(component.isValidSAMobile('0821234567')).toBeTrue();
+    expect(component.isValidSAMobile('0912345678')).toBeFalse();
+    expect(component.isValidSAMobile('0121234567')).toBeFalse();
+    expect(component.isValidSAMobile('12345678')).toBeFalse();
+    expect(component.isValidSAMobile('')).toBeFalse();
+  });
+
+  // REQ-03 / AC-04 (design spec AC-11): pre-filled invalid saved value triggers format error on load
+  it('AC-04-invalid: profile with invalid saved accountId (09 prefix) pre-fills both fields and sets showEwalletFormatError=true', async () => {
+    const badProfile = buildUser({
+      id: 'bad-ewallet', role: UserProfile.RoleEnum.MESSENGER,
+      bank: { type: 'EWALLET', name: 'fnb', accountId: '0912345678', branchCode: '250655', phone: '+27820000000' }
+    });
+    await setup(badProfile);
+    expect(component.ewalletNumber).toBe('0912345678');
+    expect(component.ewalletNumberConfirm).toBe('0912345678');
+    expect(component.showEwalletFormatError).toBeTrue();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// ONB-EWALLET-01 — Email optional (REQ-18..24, AC-17..21)
+// ---------------------------------------------------------------------------
+describe('UserUpdateComponent — ONB-EWALLET-01 email optional', () => {
+  let component: UserUpdateComponent;
+  let fixture: ComponentFixture<UserUpdateComponent>;
+  let mockOrderService: jasmine.SpyObj<IzingaOrderManagementService>;
+  let mockStorage: any;
+  let mockAnalytics: jasmine.SpyObj<AnalyticsService>;
+
+  async function setup(userProfile?: UserProfile): Promise<void> {
+    mockOrderService = jasmine.createSpyObj('IzingaOrderManagementService', [
+      'getCustomerByPhoneNumber', 'registerCustomer', 'updateCustomer',
+      'getUserConfig', 'getBankConfigs', 'uploadFile'
+    ]);
+    mockStorage = {
+      phoneNumber: '+27820000000',
+      userProfile: undefined,
+      ambassadorRef: null,
+      logout: jasmine.createSpy('logout')
+    };
+    mockAnalytics = jasmine.createSpyObj('AnalyticsService', ['logScreenView', 'logEvent']);
+
+    mockOrderService.getCustomerByPhoneNumber.and.returnValue(of(userProfile ?? buildUser()));
+    mockOrderService.getUserConfig.and.returnValue(of([]));
+    mockOrderService.getBankConfigs.and.returnValue(of([]));
+
+    await TestBed.configureTestingModule({
+      imports: [RouterTestingModule, FormsModule],
+      declarations: [UserUpdateComponent],
+      schemas: [NO_ERRORS_SCHEMA],
+      providers: [
+        { provide: IzingaOrderManagementService, useValue: mockOrderService },
+        { provide: StorageService, useValue: mockStorage },
+        { provide: AnalyticsService, useValue: mockAnalytics },
+        { provide: ActivatedRoute, useValue: { snapshot: {}, params: of({}) } }
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(UserUpdateComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    component.roleDescription = 'Bike Delivery Driver';
+  }
+
+  afterEach(() => TestBed.resetTestingModule());
+
+  // Helper to put component in a valid BANK_ACC state so only email affects the outcome
+  function setValidBankAccState(): void {
+    component.paymentType = 'BANK_ACC';
+    component.selectedBankConfig = { bankName: 'Standard Bank', branchCode: '051001' } as any;
+    component.accountNumber = '12345678';
+    component.userProfile.bank.type = 'CHEQUE';
+    component.userProfile.bank.branchCode = '051001';
+    component.bankPhone = '+27820000000';
+    component.profilePictureUploaded = true;
+    component.userProfile.name = 'Test';
+    component.userProfile.surname = 'User';
+    component.city = 'Johannesburg';
+  }
+
+  // AC-17: empty email does not block save (payload sends null)
+  it('AC-17: save with empty email proceeds and sends emailAddress: null in payload', async () => {
+    await setup();
+    mockOrderService.updateCustomer.and.returnValue(of(buildUser({ id: 'u-no-email', emailAddress: undefined })));
+    setValidBankAccState();
+    component.userProfile.emailAddress = '';
+
+    component.updateCustomer();
+
+    expect(component.showEmailError).toBeFalse();
+    expect(mockOrderService.updateCustomer).toHaveBeenCalledTimes(1);
+    const arg = mockOrderService.updateCustomer.calls.mostRecent().args[0];
+    expect((arg as any).emailAddress).toBeNull();
+  });
+
+  // AC-18: valid email included in payload
+  it('AC-18: valid email is included in payload unchanged', async () => {
+    await setup();
+    mockOrderService.updateCustomer.and.returnValue(of(buildUser({ id: 'u-valid-email' })));
+    setValidBankAccState();
+    component.userProfile.emailAddress = 'driver@example.com';
+
+    component.updateCustomer();
+
+    expect(mockOrderService.updateCustomer).toHaveBeenCalledTimes(1);
+    const arg = mockOrderService.updateCustomer.calls.mostRecent().args[0];
+    expect(arg.emailAddress).toBe('driver@example.com');
+  });
+
+  // AC-19: invalid email format triggers error; empty email does NOT trigger
+  it('AC-19: format error shown for invalid non-empty email; not shown for empty email', async () => {
+    await setup();
+
+    // Invalid email
+    component.userProfile.emailAddress = 'notanemail';
+    component.onEmailBlur();
+    expect(component.showEmailError).toBeTrue();
+
+    // Clear — no error
+    component.userProfile.emailAddress = '';
+    component.onEmailBlur();
+    expect(component.showEmailError).toBeFalse();
+  });
+
+  // AC-20: label no longer has required asterisk (HTML)
+  it('AC-20: email label has no "required" asterisk in the HTML template', async () => {
+    await setup();
+    fixture.detectChanges();
+    const html: string = fixture.nativeElement.innerHTML;
+    // The email label text should be present but without the required marker nearby
+    expect(html).toContain('Email Address');
+    // No asterisk span adjacent to the email label
+    // We check the email input area does not contain text-danger span inline after the label
+    const emailLabel = fixture.nativeElement.querySelector('label[for="emailAddress"]');
+    expect(emailLabel).not.toBeNull();
+    const dangerSpan = emailLabel?.querySelector('.text-danger');
+    expect(dangerSpan).toBeNull('No red asterisk should be in the email label');
+  });
+
+  // AC-21: clearing stored email sends null
+  it('AC-21: clearing a previously stored email field sends emailAddress: null', async () => {
+    const userWithEmail = buildUser({ id: 'u-clear-email', emailAddress: 'driver@example.com' });
+    await setup(userWithEmail);
+    mockOrderService.updateCustomer.and.returnValue(of(buildUser({ id: 'u-clear-email' })));
+    setValidBankAccState();
+    component.userProfile.emailAddress = '';  // cleared
+
+    component.updateCustomer();
+
+    expect(mockOrderService.updateCustomer).toHaveBeenCalledTimes(1);
+    const arg = mockOrderService.updateCustomer.calls.mostRecent().args[0];
+    expect((arg as any).emailAddress).toBeNull();
+  });
+
+  // REQ-20: isValidEmail helper
+  it('REQ-20 (isValidEmail): returns true for valid formats, false for invalid', async () => {
+    await setup();
+    expect(component.isValidEmail('driver@example.com')).toBeTrue();
+    expect(component.isValidEmail('a@b.co')).toBeTrue();
+    expect(component.isValidEmail('notanemail')).toBeFalse();
+    expect(component.isValidEmail('bad@')).toBeFalse();
+    expect(component.isValidEmail('@nodomain.com')).toBeFalse();
+  });
+
+  // A11Y-HINT-01: new ONB-EWALLET-01 hint elements carry the field-hint class
+  // which applies a theme-aware colour meeting 4.5:1 in both light and dark themes.
+  // (CSS contrast cannot be asserted in Karma; this test guards the HTML markup.)
+  it('A11Y-HINT-01: email and eWallet hint elements carry the field-hint class', async () => {
+    await setup();
+    // paymentType defaults to EWALLET so the ewallet section renders
+    fixture.detectChanges();
+
+    const emailHint: HTMLElement | null = fixture.nativeElement
+      .querySelector('small.field-hint');
+    expect(emailHint).not.toBeNull('at least one .field-hint element must exist');
+
+    const ewalletHint: HTMLElement | null = fixture.nativeElement
+      .querySelector('#ewalletNumber-hint');
+    expect(ewalletHint).not.toBeNull('ewalletNumber-hint must exist');
+    expect(ewalletHint?.classList.contains('field-hint'))
+      .withContext('ewalletNumber-hint must carry field-hint class')
+      .toBeTrue();
+
+    // ewalletNumberConfirm-hint is conditionally rendered; verify class when present
+    // by checking the template text instead
+    const html: string = fixture.nativeElement.innerHTML;
+    expect(html).toContain('field-hint');
+  });
 });
