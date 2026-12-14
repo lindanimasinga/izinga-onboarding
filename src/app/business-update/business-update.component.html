@@ -38,9 +38,11 @@
         <app-place-autocomplete [address]="shop.address!" (addressChanged)="shop.address = $event" (latitudeChanged)="shop.latitude = $event" (longitudeChanged)="shop.longitude = $event"></app-place-autocomplete>
     </div>
 
+    <!-- REQ-26: store email is optional — remove required attr; blank sends null in save method -->
     <div class="mb-3">
         <label for="businessEmailAddress" class="form-label">Business Email Address</label>
-        <input id="businessEmailAddress" type="text" class="form-control" [(ngModel)]="shop.emailAddress" name="businessEmailAddress" placeholder="Enter your business email address" required>
+        <input id="businessEmailAddress" type="email" class="form-control" [(ngModel)]="shop.emailAddress" name="businessEmailAddress" placeholder="Enter your business email address (optional)">
+        <small class="text-muted">Used for order notifications. Leave blank if not applicable.</small>
     </div>
 
     <div class="mb-3">

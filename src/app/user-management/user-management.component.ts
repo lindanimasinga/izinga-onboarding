@@ -226,6 +226,10 @@ export class UserManagementComponent {
     }
   updateUserTagsAndFields(): void {
     if (!this.selectedUser || !this.selectedUser.id) return;
+    // REQ-27: blank admin-edit email must be sent as null, not "" (empty string → 400 from backend)
+    if (!this.selectedUser.emailAddress?.trim()) {
+      (this.selectedUser as any).emailAddress = null;
+    }
     this.izingaOrderService.updateCustomer(this.selectedUser).subscribe({
       next: (updatedUser) => {
         this.successMessage = 'User tags and fields updated successfully.';
@@ -313,6 +317,11 @@ export class UserManagementComponent {
     if (this.createPaymentType === 'BANK_ACC' && (!this.newUser.bank.name || !this.newUser.bank.accountId || !this.newUser.bank.branchCode || !this.newUser.bank.phone)) {
       this.errorMessage = 'Bank name, account number, branch code, and bank phone number are required for bank payouts';
       return;
+    }
+
+    // REQ-27: blank admin-create email must be sent as null, not "" (empty string → 400 from backend)
+    if (!this.newUser.emailAddress?.trim()) {
+      (this.newUser as any).emailAddress = null;
     }
 
     this.isCreatingUser = true;

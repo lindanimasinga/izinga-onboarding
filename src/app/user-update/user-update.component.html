@@ -186,15 +186,19 @@
                     </div>
                 </div>
 
+                <!-- REQ-18: email is optional — no red asterisk (AC-20) -->
                 <div class="mb-3">
-                    <label for="emailAddress">Email Address <span class="text-danger">*</span></label>
+                    <label for="emailAddress">Email Address</label>
                     <div class="input-group">
                         <input type="email" class="form-control" [(ngModel)]="userProfile.emailAddress" name="emailAddress" id="emailAddress"
-                            placeholder="Email Address" required>
+                            placeholder="Email Address"
+                            (blur)="onEmailBlur()">
                     </div>
+                    <!-- REQ-20: format-only error — triggered by onEmailBlur, not on empty field -->
                     <div *ngIf="showEmailError" class="mt-2 field-error">
-                        <small><strong>Email address is required.</strong> Please enter your email address before saving.</small>
+                        <small><strong>Invalid email.</strong> Enter a valid email address (e.g. name@example.com).</small>
                     </div>
+                    <small class="text-muted field-hint">Used for payout notifications and receipts. Leave blank if you don't have one.</small>
                 </div>
                 
                 <!-- New section for adding a shop or business 
@@ -236,25 +240,62 @@
                 </div>
 
                 <div id="ewallet-data" *ngIf="paymentType == 'EWALLET'">
+                    <!-- REQ-11: replaced old "Funds will be paid to your mobile number" label -->
+                    <!-- REQ-01..10: eWallet Number double-entry fields -->
                     <div class="mb-3">
-                        <div class="mb-2">
-                          <strong>Your payout will be sent to <span>{{phoneNumber}}</span> via FNB eWallet.</strong>
+                        <label for="ewalletNumber">eWallet Number <span class="text-danger">*</span></label>
+                        <input
+                            id="ewalletNumber"
+                            name="ewalletNumber"
+                            type="tel"
+                            inputmode="tel"
+                            class="form-control"
+                            placeholder="0XXXXXXXXX"
+                            autocomplete="off"
+                            [(ngModel)]="ewalletNumber"
+                            (input)="onEwalletNumberChange()"
+                            (blur)="onEwalletNumberBlur()"
+                            [attr.aria-invalid]="(showEwalletError || showEwalletFormatError) ? 'true' : null"
+                            [attr.aria-describedby]="'ewalletNumber-required-error ewalletNumber-format-error ewalletNumber-hint'">
+                        <div id="ewalletNumber-required-error" class="mt-2 field-error" *ngIf="showEwalletError">
+                            <small><strong>eWallet number is required.</strong> Enter the cellphone number for your FNB eWallet payouts.</small>
                         </div>
-                        <a routerLink="/ewallet-help" class="ewallet-help-link">How to withdraw your payout &#8594;</a>
-                        <div class="input-group" hidden="true">
-                            <input type="text" class="form-control" [(ngModel)]="ewallet" name="ewallet" disabled>
+                        <div id="ewalletNumber-format-error" class="mt-2 field-error" *ngIf="!showEwalletError && showEwalletFormatError">
+                            <small><strong>Invalid number.</strong> Enter a valid South African mobile number starting with 06, 07 or 08 (e.g. 0812345678).</small>
                         </div>
+                        <small id="ewalletNumber-hint" class="text-muted field-hint">Enter the cellphone number that will receive your FNB eWallet payouts.</small>
                     </div>
 
-                    <div class="mb-3" hidden="true">
-                        <label for="cellphone">ATM</label>
-                        <div class="input-group">
-                            <input type="text" class="form-control" value="FNB" name="FNB" (load)="userProfile.bank.type = 'EWALLET'"
-                                disabled>
+                    <div class="mb-3">
+                        <label for="ewalletNumberConfirm">Confirm eWallet Number <span class="text-danger">*</span></label>
+                        <input
+                            id="ewalletNumberConfirm"
+                            name="ewalletNumberConfirm"
+                            type="tel"
+                            inputmode="tel"
+                            class="form-control"
+                            placeholder="Re-enter number"
+                            autocomplete="off"
+                            [(ngModel)]="ewalletNumberConfirm"
+                            (blur)="onEwalletConfirmBlur()"
+                            [attr.aria-invalid]="(showEwalletConfirmError || showEwalletMismatchError) ? 'true' : null"
+                            [attr.aria-describedby]="'ewalletNumberConfirm-required-error ewalletNumberConfirm-mismatch-error ewalletNumberConfirm-hint'">
+                        <div id="ewalletNumberConfirm-required-error" class="mt-2 field-error" *ngIf="showEwalletConfirmError">
+                            <small><strong>Please re-enter your eWallet number to confirm.</strong></small>
                         </div>
+                        <div id="ewalletNumberConfirm-mismatch-error" class="mt-2 field-error" *ngIf="!showEwalletConfirmError && showEwalletMismatchError">
+                            <small><strong>Numbers don't match.</strong> Check both fields and try again.</small>
+                        </div>
+                        <small id="ewalletNumberConfirm-hint" class="text-muted field-hint" *ngIf="ewalletNumberChanged && !ewalletNumberConfirm">eWallet number changed &mdash; re-enter to confirm.</small>
                     </div>
+
+                    <!-- REQ-14: R3000 notice unchanged -->
                     <div class="border p-3 bg-dark">
                         <strong>Payment Limit:</strong> Payments to a cellphone number have a daily <b>withdrawal limit of R3000</b>. If your balance exceeds R3000, the remaining amount will be paid out on the next payout day.
+                    </div>
+                    <!-- EWALLET-HELP-01 Scope 3: withdrawal instructions link -->
+                    <div class="mt-2">
+                        <a routerLink="/ewallet-help" class="ewallet-help-link">How to withdraw your payout &#8594;</a>
                     </div>
                 </div>
                 <div id="bank-account--data" *ngIf="paymentType == 'BANK_ACC'">

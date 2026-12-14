@@ -351,3 +351,99 @@ describe('UserManagementComponent — UX review fixes (UM-2 UM-8)', () => {
     }
   });
 });
+
+// ---------------------------------------------------------------------------
+// ONB-EWALLET-01 — AC-25: email null-normalisation in admin user management
+// (a) Admin creates user: blank newUser.emailAddress → registerCustomer gets null
+// (b) Admin edits user: blank selectedUser.emailAddress → updateCustomer gets null
+// Valid email is preserved unchanged in both paths.
+// ---------------------------------------------------------------------------
+
+describe('UserManagementComponent — AC-25 email null-normalisation (ONB-EWALLET-01)', () => {
+  let component: UserManagementComponent;
+  let fixture: ComponentFixture<UserManagementComponent>;
+  let mockOrderService: jasmine.SpyObj<IzingaOrderManagementService>;
+  let mockAnalytics: jasmine.SpyObj<AnalyticsService>;
+
+  beforeEach(async () => {
+    mockOrderService = jasmine.createSpyObj('IzingaOrderManagementService', [
+      'updateCustomer', 'getUserConfig', 'getBankConfigs',
+      'getCustomerByPhoneNumber', 'registerCustomer', 'getMessengersByArea', 'uploadFile'
+    ]);
+    mockAnalytics = jasmine.createSpyObj('AnalyticsService', ['logScreenView', 'logEvent']);
+    mockOrderService.getUserConfig.and.returnValue(of([]));
+    mockOrderService.getBankConfigs.and.returnValue(of([]));
+
+    await TestBed.configureTestingModule({
+      imports: [RouterTestingModule, FormsModule],
+      declarations: [UserManagementComponent],
+      providers: [
+        { provide: IzingaOrderManagementService, useValue: mockOrderService },
+        { provide: StorageService, useValue: {} },
+        { provide: AnalyticsService, useValue: mockAnalytics }
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(UserManagementComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  afterEach(() => TestBed.resetTestingModule());
+
+  // AC-25a: admin create — blank newUser.emailAddress → registerCustomer receives emailAddress: null
+  it('AC-25a: blank newUser.emailAddress is normalised to null before registerCustomer is called', () => {
+    component.newUser.mobileNumber = '+27811000010';
+    component.newUser.name = 'New Driver';
+    component.roleDescription = 'Bike Delivery Driver';
+    component.createPaymentType = 'EWALLET';
+    component.newUser.emailAddress = '' as any;
+
+    mockOrderService.registerCustomer.and.returnValue(of(buildUser()));
+    component.createUserOnBehalf();
+
+    expect(mockOrderService.registerCustomer).toHaveBeenCalled();
+    const payload = mockOrderService.registerCustomer.calls.mostRecent().args[0];
+    expect((payload as any).emailAddress).toBeNull();
+  });
+
+  // AC-25b: admin create — valid email passes through unchanged in registerCustomer payload
+  it('AC-25b: valid newUser.emailAddress is preserved unchanged in the registerCustomer payload', () => {
+    component.newUser.mobileNumber = '+27811000011';
+    component.newUser.name = 'New Driver';
+    component.roleDescription = 'Bike Delivery Driver';
+    component.createPaymentType = 'EWALLET';
+    component.newUser.emailAddress = 'driver@example.com' as any;
+
+    mockOrderService.registerCustomer.and.returnValue(of(buildUser()));
+    component.createUserOnBehalf();
+
+    expect(mockOrderService.registerCustomer).toHaveBeenCalled();
+    const payload = mockOrderService.registerCustomer.calls.mostRecent().args[0];
+    expect(payload.emailAddress).toBe('driver@example.com');
+  });
+
+  // AC-25c: admin edit — blank selectedUser.emailAddress → updateCustomer receives emailAddress: null
+  it('AC-25c: blank selectedUser.emailAddress is normalised to null before updateCustomer is called', () => {
+    component.selectedUser = buildUser({ id: 'edit-user-1', emailAddress: '' as any });
+
+    mockOrderService.updateCustomer.and.returnValue(of(buildUser({ id: 'edit-user-1' })));
+    component.updateUserTagsAndFields();
+
+    expect(mockOrderService.updateCustomer).toHaveBeenCalled();
+    const payload = mockOrderService.updateCustomer.calls.mostRecent().args[0];
+    expect((payload as any).emailAddress).toBeNull();
+  });
+
+  // AC-25d: admin edit — valid email passes through unchanged in updateCustomer payload
+  it('AC-25d: valid selectedUser.emailAddress is preserved unchanged in the updateCustomer payload', () => {
+    component.selectedUser = buildUser({ id: 'edit-user-2', emailAddress: 'driver@example.com' as any });
+
+    mockOrderService.updateCustomer.and.returnValue(of(buildUser({ id: 'edit-user-2' })));
+    component.updateUserTagsAndFields();
+
+    expect(mockOrderService.updateCustomer).toHaveBeenCalled();
+    const payload = mockOrderService.updateCustomer.calls.mostRecent().args[0];
+    expect(payload.emailAddress).toBe('driver@example.com');
+  });
+});

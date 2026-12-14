@@ -796,10 +796,11 @@ describe('DashboardComponent — profile completeness gate', () => {
     ...overrides
   } as UserProfile);
 
-  /** Builds a UserProfile with ONE of the 6 required fields blanked/omitted. */
+  /** Builds a UserProfile with ONE of the 5 required fields blanked/omitted.
+   * REQ-25 / ONB-EWALLET-01: emailAddress is no longer in the required set. */
   const buildIncompleteUser = (
     role: UserProfile.RoleEnum,
-    missingField: 'name' | 'surname' | 'emailAddress' | 'address' | 'mobileNumber' | 'imageUrl',
+    missingField: 'name' | 'surname' | 'address' | 'mobileNumber' | 'imageUrl',
     otherOverrides: Partial<UserProfile> = {}
   ): UserProfile => {
     const base = buildCompleteUser(role, otherOverrides);
@@ -838,7 +839,7 @@ describe('DashboardComponent — profile completeness gate', () => {
   // must still reach the terms screen, not be trapped at profile update.
   it('TC-PROF-01: complete profile + unsigned terms → redirected to /indivisuals/terms (regression guard)', fakeAsync(async () => {
     await buildTestBed('/indivisuals/dashboard');
-    // All 6 fields present; ICA not yet accepted
+    // All 5 required fields present (emailAddress optional since ONB-EWALLET-01); ICA not yet accepted
     const user = buildCompleteUser(UserProfile.RoleEnum.MESSENGER, {
       termsAccepted: false,
       icaAccepted: false
@@ -932,6 +933,26 @@ describe('DashboardComponent — profile completeness gate', () => {
     const user = buildCompleteUser(UserProfile.RoleEnum.MESSENGER, {
       icaAccepted: true,
       icaVersion: CURRENT_DRIVER_ICA_VERSION
+    });
+    mockService.getCustomerByPhoneNumber.and.returnValue(of(user));
+    mockService.getUserConfig.and.returnValue(of([]));
+
+    fixture.detectChanges();
+    tick();
+
+    expect(mockRouter.navigate).not.toHaveBeenCalled();
+  }));
+
+  // AC-22 (ONB-EWALLET-01): driver with no emailAddress must NOT be redirected.
+  // emailAddress was removed from requiredFields in REQ-25; this test confirms
+  // the redirect loop for email-less drivers is fixed.
+  it('AC-22: MESSENGER with no emailAddress + complete other fields + current ICA → NOT redirected (email-optional fix)', fakeAsync(async () => {
+    await buildTestBed('/indivisuals/dashboard');
+    const user = buildCompleteUser(UserProfile.RoleEnum.MESSENGER, {
+      emailAddress: undefined,
+      icaAccepted: true,
+      icaVersion: CURRENT_DRIVER_ICA_VERSION,
+      termsAccepted: true
     });
     mockService.getCustomerByPhoneNumber.and.returnValue(of(user));
     mockService.getUserConfig.and.returnValue(of([]));
