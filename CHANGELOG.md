@@ -1,5 +1,44 @@
 # Changelog
 
+## [1.32.0] — 2026-12-14
+
+**Release type:** Minor Feature Release (P0 — eWallet payout reliability + email-optional BLOCKER fix)
+
+**Release gates:** Code Review PASS (7917b2c, 315c8a1, 9499fd4) · QA sign-off on 9499fd4 (25/25 ACs, contrast 6.55:1 light / 6.01:1 dark, spacing at 375/768/1280 both themes) · 992/992 unit tests, dev + prod builds clean · Release approved by Lindani Masinga 2026-12-14.
+
+**Summary:** Replaces silent login-number pre-population for eWallet payouts with explicit double-entry. Drivers must enter and confirm their FNB eWallet number; existing eWallet users see their saved number pre-loaded. Email Address is made optional across user-update, business-update, and admin user-management; a dashboard redirect loop for email-less drivers is fixed.
+
+### Changes
+
+- [FEATURE] eWallet Number double-entry: `user-update.component` — both "eWallet Number" and "Confirm eWallet Number" fields replace the old hidden phone-number pre-fill. New users get empty fields; existing EWALLET users see their saved `bank.accountId` pre-loaded. Editing the primary field clears the confirm. SA mobile validation (`0[678]XXXXXXXX`); normalises `+27`/`27` prefix to `0XXXXXXXXX` on save (REQ-01..16, AC-01..16).
+- [FIXED] eWallet `ewalletSelected()` no longer assigns `bank.accountId = mobileNumber`. The login number is never used as the payout destination (REQ-01, REQ-02).
+- [IMPROVED] eWallet toggle restore: switching Bank Account → eWallet restores the saved EWALLET accountId if present, or clears fields if not (REQ-04, AC-05, AC-12).
+- [FIXED] Email Address — user-update: email is now optional. Red asterisk removed; format validation retained on non-empty input; blank email sends `null` not `""` to prevent backend 400 (REQ-18..24, AC-17..21).
+- [FIXED] Dashboard redirect loop BLOCKER: `isProfileCompleteForTerms` no longer includes `emailAddress` in `requiredFields`. Email-less drivers no longer cycle dashboard → profile → dashboard (REQ-25, AC-22..23).
+- [IMPROVED] Business-update: store email `required` attribute removed; blank email sends `null` before API call (REQ-26, AC-24).
+- [IMPROVED] Admin user-management: blank email in create/edit paths normalised to `null` before `registerCustomer`/`updateCustomer` calls; prevents HTTP 400 (REQ-27, AC-25).
+
+### Breaking changes
+
+None. Pure frontend change. Backend API contracts unchanged (backend email normalisation deferred to ONB-EWALLET-01b).
+
+### Deployment sequence
+
+`izinga-onboarding` web deploy — standalone. No other repo needs to deploy simultaneously.
+
+### Rollback steps
+
+1. Firebase Hosting: `firebase hosting:rollback --project ijudi-d19bd` (or select release v1.31.0 in the Firebase Hosting console history for target `onboarding-izinga`).
+2. Pure frontend deploy — no database migration, no API contract change.
+3. Note: rolling back restores the login-number pre-population for eWallet and re-blocks email-less drivers on the dashboard.
+
+### Open follow-ups (not gating this release)
+
+- ONB-EWALLET-01b: backend email normalisation (B-01..B-06) — deferred.
+- Admin user-management create eWallet pre-population from mobileNumber (out of scope per brief).
+
+---
+
 ## [1.31.0] — 2026-12-11
 
 **Release type:** Patch Release (P1 — ADMIN-only input constraint increase, no API change)
