@@ -25,4 +25,18 @@
     font-size: 18px;
   }
 
+/* eWallet withdrawal link — EWALLET-HELP-01 Scope 3 */
+.payout-ewallet-link {
+  color: var(--btn-pill-color);
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 4px 0;
+}
+.payout-ewallet-link:hover,
+.payout-ewallet-link:focus {
+  opacity: 0.75;
+  color: var(--btn-pill-color);
+  text-decoration: none;
+}
+
   

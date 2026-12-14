@@ -237,7 +237,10 @@
 
                 <div id="ewallet-data" *ngIf="paymentType == 'EWALLET'">
                     <div class="mb-3">
-                        <label for="cellphone" class="font-weight-bolder">Funds will be paid to your mobile number {{phoneNumber}} and can be Withdrawn on any FNB ATM</label>
+                        <div class="mb-2">
+                          <strong>Your payout will be sent to <span>{{phoneNumber}}</span> via FNB eWallet.</strong>
+                        </div>
+                        <a routerLink="/ewallet-help" class="ewallet-help-link">How to withdraw your payout &#8594;</a>
                         <div class="input-group" hidden="true">
                             <input type="text" class="form-control" [(ngModel)]="ewallet" name="ewallet" disabled>
                         </div>
