@@ -1,0 +1,94 @@
+<div class="izinga-form-container px-3 mt-3 mb-5">
+
+  <!-- Page header -->
+  <h1 class="ewallet-help-title font-weight-bold mb-1">How to Withdraw Your eWallet Payout</h1>
+  <p class="mb-4" style="color: var(--text-color); opacity: 0.75; font-size: 0.95rem;">
+    Your payout was sent to your registered mobile number via FNB eWallet.
+  </p>
+
+  <div class="row">
+
+    <!-- Section 1: Shop till -->
+    <div class="col-12 col-md-6 mb-3">
+      <div class="card p-3 ewallet-section ewallet-section--teal h-100">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <h2 class="ewallet-section-title font-weight-bold mb-0">1. Withdraw at a shop till</h2>
+          <span class="ewallet-free-badge ml-2">FREE</span>
+        </div>
+
+        <p class="ewallet-retailer-list mb-3" style="font-size: 0.875rem; color: var(--text-color);">
+          Pick n Pay, Checkers, Shoprite, Usave, PEP, Ackermans and selected SPAR stores
+        </p>
+
+        <ol class="ewallet-steps mb-3">
+          <li>Dial <strong>*130*277#</strong> (no airtime needed), select <strong>Access eWallet &rarr; Get Cash</strong>. You will receive a PIN by SMS.</li>
+          <li>At the shop till, tell the cashier you want to withdraw eWallet cash.</li>
+          <li>Enter your PIN and reference number on the card machine.</li>
+          <li>Take your cash.</li>
+        </ol>
+
+        <a href="tel:*130*277%23" class="btn ewallet-dial-btn d-block mb-3">Dial *130*277#</a>
+
+        <div class="iz-notice iz-notice--success">
+          Withdrawing at a shop till is free.
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 2: FNB ATM -->
+    <div class="col-12 col-md-6 mb-3">
+      <div class="card p-3 ewallet-section ewallet-section--blue h-100">
+        <h2 class="ewallet-section-title font-weight-bold mb-3">2. Withdraw at an FNB ATM</h2>
+
+        <ol class="ewallet-steps mb-3">
+          <li>Dial <strong>*130*277#</strong> (no airtime needed) &rarr; <strong>Access eWallet &rarr; Get Cash</strong> to get your PIN by SMS.</li>
+          <li>At any FNB ATM, press <strong>Cardless Services &rarr; eWallet Services</strong>.</li>
+          <li>Enter your cellphone number, then press Proceed.</li>
+          <li>Enter your PIN.</li>
+          <li>Choose the amount, take the cash, press Cancel to finish.</li>
+        </ol>
+
+        <a href="tel:*130*277%23" class="btn ewallet-dial-btn d-block mb-3">Dial *130*277#</a>
+
+        <!-- EWALLET-HELP-01: ATM fee wording pending Lindani's confirmation of eWallet Pro sponsored-withdrawal option -->
+        <p class="ewallet-cost-note mb-0">{{ atmCostNote }}</p>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Section 3: PIN & Limits -->
+  <div class="card p-3 mb-3 ewallet-section ewallet-section--amber">
+    <h2 class="ewallet-section-title font-weight-bold mb-2">PIN &amp; Limits</h2>
+    <ul class="ewallet-steps mb-0">
+      <li>Your PIN is valid for <strong>16 hours</strong> from when it is sent. If it expires, dial *130*277# again to get a new one.</li>
+      <li>Maximum daily withdrawal: <strong>R3,000 per day</strong> (per FNB&apos;s current terms &mdash; please check fnb.co.za for the latest limits).</li>
+      <li>Maximum eWallet balance: <strong>R14,000</strong>. If your balance is near R14,000, you may need to withdraw before your next iZinga payout can be delivered.</li>
+    </ul>
+  </div>
+
+  <!-- Section 4: Help -->
+  <div class="card p-3 mb-3 ewallet-section ewallet-section--teal">
+    <h2 class="ewallet-section-title font-weight-bold mb-3">Need help?</h2>
+
+    <p class="mb-1" style="font-size: 0.9rem; color: var(--text-color);">FNB eWallet helpline (call or WhatsApp):</p>
+    <a href="tel:0873925538" class="btn ewallet-call-btn d-block mb-1">087 392 5538</a>
+    <p class="mb-3" style="font-size: 0.8rem; color: var(--text-color); opacity: 0.75;">Monday &ndash; Saturday, 08:00 &ndash; 19:00</p>
+
+    <p class="mb-1" style="font-size: 0.9rem; color: var(--text-color);">FNB fraud line (24 hours):</p>
+    <a href="tel:0875759444" class="btn ewallet-call-btn d-block mb-0">087 575 9444</a>
+  </div>
+
+  <!-- Disclaimer — Legal-approved text (Legal & Compliance review 2026-12-14) -->
+  <div class="ewallet-disclaimer p-3 mb-4">
+    <p class="mb-0">
+      FNB eWallet is a service provided by First National Bank. iZinga (a trading name of Curiousoft (Pty) Ltd,
+      registration number 2016/429327/07) sends your payout to your registered cellphone number via FNB&apos;s
+      payment service and is not responsible for FNB&apos;s processing times, fees, or service availability.
+      Withdrawal steps and fees described on this page were verified against FNB&apos;s eWallet Pricing Guide
+      (effective 1 July 2026 &ndash; 30 June 2027) and FNB&apos;s eWallet eXtra Terms and Conditions. All fees
+      and limits are subject to change by FNB. Please check fnb.co.za for the latest information.
+    </p>
+  </div>
+
+</div>

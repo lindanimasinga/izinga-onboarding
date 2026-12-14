@@ -62,6 +62,7 @@ import { SubscriptionCheckoutComponent } from './subscription-checkout/subscript
 import { SubscriptionSuccessComponent } from './subscription-success/subscription-success.component';
 import { SubscriptionCancelComponent } from './subscription-cancel/subscription-cancel.component';
 import { StoreInviteComponent } from './store-invite/store-invite.component';
+import { EwalletHelpComponent } from './ewallet-help/ewallet-help.component';
 
 @NgModule({
   declarations: [
@@ -117,6 +118,7 @@ import { StoreInviteComponent } from './store-invite/store-invite.component';
     SubscriptionSuccessComponent,
     SubscriptionCancelComponent,
     StoreInviteComponent,
+    EwalletHelpComponent,
   ],
   imports: [
     BrowserModule,

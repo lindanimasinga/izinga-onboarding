@@ -1733,6 +1733,33 @@ describe('UserUpdateComponent — ONB-EWALLET-01 eWallet double-entry', () => {
     expect(component.ewalletNumberConfirm).toBe('0912345678');
     expect(component.showEwalletFormatError).toBeTrue();
   });
+
+  // EWALLET-HELP-01 Scope 3 — FIX-01 (1): old inaccurate ATM label is gone
+  it('FIX-01-1: rendered HTML with paymentType EWALLET does not contain "can be Withdrawn on any FNB ATM"', async () => {
+    await setup(buildEwalletUser('0821234567'));
+    component.paymentType = 'EWALLET';
+    fixture.detectChanges();
+    const html: string = fixture.nativeElement.innerHTML;
+    expect(html).not.toContain('can be Withdrawn on any FNB ATM');
+  });
+
+  // EWALLET-HELP-01 Scope 3 — FIX-01 (2): withdrawal help link is present
+  it('FIX-01-2: rendered HTML with paymentType EWALLET contains anchor routing to /ewallet-help with text including "withdraw"', async () => {
+    await setup(buildEwalletUser('0821234567'));
+    component.paymentType = 'EWALLET';
+    fixture.detectChanges();
+    const allAnchors: HTMLAnchorElement[] = Array.from(
+      fixture.nativeElement.querySelectorAll('a')
+    );
+    const helpLink = allAnchors.find((a: HTMLAnchorElement) =>
+      (a.getAttribute('routerlink') === '/ewallet-help' ||
+       a.getAttribute('ng-reflect-router-link') === '/ewallet-help') &&
+      a.textContent!.toLowerCase().includes('withdraw')
+    );
+    expect(helpLink)
+      .withContext('an anchor routing to /ewallet-help with text containing "withdraw" must exist in the eWallet section')
+      .not.toBeNull();
+  });
 });
 
 // ---------------------------------------------------------------------------
