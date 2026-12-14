@@ -1,8 +1,10 @@
 # Changelog
 
-## [1.32.0] — 2026-12-13
+## [1.32.0] — 2026-12-14
 
 **Release type:** Minor Feature Release (P0 — eWallet payout reliability + email-optional BLOCKER fix)
+
+**Release gates:** Code Review PASS (7917b2c, 315c8a1, 9499fd4) · QA sign-off on 9499fd4 (25/25 ACs, contrast 6.55:1 light / 6.01:1 dark, spacing at 375/768/1280 both themes) · 992/992 unit tests, dev + prod builds clean · Release approved by Lindani Masinga 2026-12-14.
 
 **Summary:** Replaces silent login-number pre-population for eWallet payouts with explicit double-entry. Drivers must enter and confirm their FNB eWallet number; existing eWallet users see their saved number pre-loaded. Email Address is made optional across user-update, business-update, and admin user-management; a dashboard redirect loop for email-less drivers is fixed.
 
