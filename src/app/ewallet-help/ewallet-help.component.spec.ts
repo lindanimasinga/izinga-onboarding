@@ -72,11 +72,12 @@ describe('EwalletHelpComponent', () => {
   });
 
   describe('AC-DS-05: help line buttons', () => {
-    it('FNB helpline button has correct href', () => {
+    it('FNB helpline button uses confirmed number tel:0875759405 (RC-01)', () => {
       const compiled = fixture.nativeElement as HTMLElement;
       const callBtns = compiled.querySelectorAll<HTMLAnchorElement>('a.ewallet-call-btn');
       const hrefs = Array.from(callBtns).map(b => b.getAttribute('href'));
-      expect(hrefs).toContain('tel:0873925538');
+      expect(hrefs).toContain('tel:0875759405');
+      expect(hrefs).not.toContain('tel:0873925538');
     });
 
     it('FNB fraud line button has correct href', () => {
@@ -109,29 +110,81 @@ describe('EwalletHelpComponent', () => {
     });
   });
 
-  describe('AC-DS-08: fee wording', () => {
-    it('ATM cost note is rendered from component constant (single swap point)', () => {
+  describe('EWALLET-HELP-02: no fee or cost wording', () => {
+    it('page contains no R12, free, or fee text', () => {
       const compiled = fixture.nativeElement as HTMLElement;
-      const costNote = compiled.querySelector('.ewallet-cost-note');
-      expect(costNote).toBeTruthy();
-      // ATM fee wording is in EwalletHelpComponent.atmCostNote — verify it renders
-      expect(costNote!.textContent!.trim()).toBe(component.atmCostNote);
-    });
-
-    it('shop-till section says withdrawing is free', () => {
-      const compiled = fixture.nativeElement as HTMLElement;
-      const notice = compiled.querySelector('.iz-notice--success');
-      expect(notice).toBeTruthy();
-      expect(notice!.textContent).toContain('free');
+      expect(compiled.innerHTML).not.toMatch(/R12|free|fee/i);
     });
   });
 
-  describe('AC-DS-16: FREE badge uses dark text', () => {
-    it('FREE badge exists in Section 1', () => {
+  describe('EWALLET-HELP-02: FNB guide link', () => {
+    it('FNB eWallet link exists with correct href (send-money URL)', () => {
       const compiled = fixture.nativeElement as HTMLElement;
-      const badge = compiled.querySelector('.ewallet-free-badge');
-      expect(badge).toBeTruthy();
-      expect(badge!.textContent!.trim()).toBe('FREE');
+      const link = compiled.querySelector<HTMLAnchorElement>('a[href="https://www.fnb.co.za/send-money/index.html"]');
+      expect(link).toBeTruthy();
+    });
+
+    it('FNB eWallet link has target="_blank"', () => {
+      const compiled = fixture.nativeElement as HTMLElement;
+      const link = compiled.querySelector<HTMLAnchorElement>('a[href="https://www.fnb.co.za/send-money/index.html"]');
+      expect(link!.getAttribute('target')).toBe('_blank');
+    });
+
+    it('FNB eWallet link has rel="noopener noreferrer"', () => {
+      const compiled = fixture.nativeElement as HTMLElement;
+      const link = compiled.querySelector<HTMLAnchorElement>('a[href="https://www.fnb.co.za/send-money/index.html"]');
+      expect(link!.getAttribute('rel')).toBe('noopener noreferrer');
+    });
+  });
+
+  describe('EWALLET-HELP-02: payout destination wording', () => {
+    it('page contains FNB eWallet number saved wording', () => {
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.textContent).toContain('FNB eWallet number saved in your iZinga profile');
+    });
+  });
+
+  describe('EWALLET-HELP-02 round 2: help number (RC-01)', () => {
+    it('new FNB eWallet helpline number 087 575 9405 is shown', () => {
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.textContent).toContain('087 575 9405');
+    });
+
+    it('old help number 087 392 5538 is absent', () => {
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.innerHTML).not.toContain('0873925538');
+      expect(compiled.textContent).not.toContain('087 392 5538');
+    });
+  });
+
+  describe('EWALLET-HELP-02 round 2: limits deferred to FNB', () => {
+    it('no R14,000 text', () => {
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.textContent).not.toContain('R14,000');
+    });
+
+    it('no R3,000 text', () => {
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.textContent).not.toContain('R3,000');
+    });
+
+    it('no "16 hours" text', () => {
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.textContent).not.toContain('16 hours');
+    });
+  });
+
+  describe('EWALLET-HELP-02 round 2: all FNB links use send-money URL', () => {
+    it('no link uses the old ways-to-bank/ewallet.html URL', () => {
+      const compiled = fixture.nativeElement as HTMLElement;
+      const oldLinks = compiled.querySelectorAll('a[href*="ways-to-bank"]');
+      expect(oldLinks.length).toBe(0);
+    });
+
+    it('page has at least two FNB links pointing to send-money/index.html', () => {
+      const compiled = fixture.nativeElement as HTMLElement;
+      const newLinks = compiled.querySelectorAll('a[href="https://www.fnb.co.za/send-money/index.html"]');
+      expect(newLinks.length).toBeGreaterThanOrEqual(2);
     });
   });
 
