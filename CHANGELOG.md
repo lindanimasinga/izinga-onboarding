@@ -1,5 +1,56 @@
 # Changelog
 
+## [1.33.0] — 2026-12-15
+
+**Release type:** Minor Feature Release. EWALLET-HELP-01 Scope 3 (the public `/ewallet-help` page) and EWALLET-HELP-02 (copy corrections).
+
+**Release gates:**
+- Code Review PASS: Scope 3 (ac92c47, ce7adc3), then EWALLET-HELP-02 rounds 1 and 2 (f55ea48, 51d14a2).
+- Legal review EWALLET-HELP-02: APPROVED WITH CHANGES, with RC-01 and RC-02 applied. The FNB help number 087 575 9405 and the R5,000 balance were verified on FNB's live page.
+- Lindani's decisions on 2026-12-15:
+  - no fees mentioned; refer to FNB's guide;
+  - limits deferred to FNB.
+- Testing:
+  - full unit suite 1024/1024;
+  - dev and prod builds clean;
+  - light and dark rendered at 375 and 1280 px.
+- Release approved by Lindani Masinga on 2026-12-15.
+
+**Deployment sequence:** izinga-onboarding web deploy (Firebase Hosting, onboarding target). ijudi-api 1.25.0 is already live; its `driver_payout_completed_ewallet` "Read More" button links to this page.
+
+**Rollback:** `firebase hosting:rollback` to 1.32.0. This removes `/ewallet-help`, so the WhatsApp "Read More" link would break. Avoid rolling back while eWallet payout results are being submitted.
+
+**Known follow-up (not gating):** the disclaimer's `opacity: 0.75` reduces the FNB link contrast inside it to about 3.9:1. This dates from Scope 3 and is reviewer NOTE-01.
+
+### EWALLET-HELP-01 Scope 3 — Public /ewallet-help page and withdrawal links (ac92c47, ce7adc3)
+
+- [FEATURE] New public route `/ewallet-help` with `EwalletHelpComponent` — no auth guard, accessible signed-out (OA-04). Page has four sections: shop till, FNB ATM, PIN & Limits, and Need help? with dial and call buttons.
+- [FEATURE] "How to withdraw your eWallet payout →" link added to `payout-details.component.html` (unconditional).
+- [IMPROVED] `user-update.component.html` eWallet section: inaccurate "can be Withdrawn on any FNB ATM" label replaced with payout description and routerLink to `/ewallet-help`.
+- [TESTS] 27 new unit tests across `ewallet-help.component.spec.ts`, `user-update.component.spec.ts`, and `payout-details.component.spec.ts` covering AC-DS-01..AC-DS-23 and code review fixes FIX-01/FIX-02.
+
+### EWALLET-HELP-02 — Remove fee wording; add FNB guide reference (this branch)
+
+- [CHANGED] `/ewallet-help` — removed all fee and cost statements: `atmCostNote` constant (and its comment) deleted from `EwalletHelpComponent`; "FREE" badge removed from Section 1; "Withdrawing at a shop till is free." notice removed; ATM cost-note `<p>` and its comment removed. Per CEO decision 2026-12-15 — do not state fee amounts; direct users to FNB's own page.
+- [CHANGED] `/ewallet-help` — added FNB guide reference in the "Need help?" section: "For current FNB eWallet charges and limits, visit FNB's eWallet page." linking to `https://www.fnb.co.za/ways-to-bank/ewallet.html` with `target="_blank" rel="noopener noreferrer"`.
+- [CHANGED] `/ewallet-help` — updated payout destination wording from "registered mobile number" / "registered cellphone number" to "the FNB eWallet number saved in your iZinga profile" — aligns with 1.32.0 eWallet number entry change.
+- [CHANGED] `/ewallet-help` — disclaimer updated: removed fee-verification attribution ("verified against FNB's eWallet Pricing Guide, effective 1 July 2026 – 30 June 2027"); replaced with neutral statement "Withdrawal charges and limits are set by FNB and may change" with link to FNB's eWallet page.
+- [TESTS] Removed two spec blocks that tested removed elements (`AC-DS-08: fee wording`, `AC-DS-16: FREE badge`). Added five new tests for `EWALLET-HELP-02`: no R12/free/fee text, FNB link href/target/rel, and destination wording.
+- [CHANGED] CSS: removed `.ewallet-cost-note` and `.ewallet-free-badge` rule blocks (elements removed from template).
+
+### EWALLET-HELP-02 round 2 — Phone number, limits, PIN, and URL correction
+
+Legal review RC-01 (blocking) + RC-02 (recommended, resolved) + Lindani CEO decision on limits 2026-12-15.
+
+- [FIXED] **RC-01 — Phone number:** Replaced incorrect FNB helpline 087 392 5538 (unverified) with confirmed FNB eWallet Call Centre **087 575 9405** (source: live FNB send-money page). Hours corrected from "Monday – Saturday" to "Monday – Sunday, 08:00 – 19:00". Removed unverified "call or WhatsApp" label — FNB's page lists this as a call centre only.
+- [CHANGED] **Limits (CEO decision):** Removed the R3,000 daily withdrawal line and the R14,000 balance line. R14,000 applies to eWallet eXtra only; standard FNB eWallet cap is R5,000 — stating R14,000 risks misleading standard eWallet holders. Replaced both with one line: "Daily withdrawal and balance limits are set by FNB — see FNB's eWallet page for the current limits." (links to FNB send-money URL).
+- [CHANGED] **PIN validity:** Removed "16 hours" claim (not stated on FNB's live page). New wording: "Your PIN is only valid for a limited time — FNB's SMS will tell you how long. If it expires, dial *130*277# again to get a new one."
+- [CHANGED] **FNB URL:** Updated all three FNB links from `https://www.fnb.co.za/ways-to-bank/ewallet.html` (now redirects) to the final URL `https://www.fnb.co.za/send-money/index.html`. Redirect dependency removed.
+- [IMPROVED] **Link visibility (reviewer NOTE-02):** Added scoped CSS rule `a[href^="https://www.fnb.co.za"] { text-decoration: underline; }` to `ewallet-help.component.css`. Provides non-colour visual cue for FNB links without affecting global styles or `.btn`-styled anchors.
+- [TESTS] Updated `AC-DS-05` to assert `tel:0875759405` present and `tel:0873925538` absent. Updated three `EWALLET-HELP-02: FNB guide link` tests to use send-money URL. Added seven new tests: help number present/absent, no R14,000/R3,000/"16 hours", no old URL, ≥2 send-money links (1017 → 1024).
+
+---
+
 ## [1.32.0] — 2026-12-14
 
 **Release type:** Minor Feature Release (P0 — eWallet payout reliability + email-optional BLOCKER fix)

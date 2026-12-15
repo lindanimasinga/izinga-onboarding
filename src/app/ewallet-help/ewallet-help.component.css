@@ -1,0 +1,140 @@
+/* ======================================================
+   ewallet-help.component.css
+   Scope: EwalletHelpComponent only.
+   RULES:
+     - No hardcoded hex values — use tokens from src/styles.css only,
+       except #212121 (badge dark text) and #ffffff (dial button text).
+     - No transition: all — properties enumerated explicitly.
+     - No box-shadow, no border-radius on section cards.
+     - No BS5-only utilities (fw-bold, me-*, ms-*, gap-*, etc.).
+   ====================================================== */
+
+/* --- Page title --- */
+.ewallet-help-title {
+  font-size: 1.5rem;
+  color: var(--text-color);
+  line-height: 1.25;
+}
+
+/* --- Section headers --- */
+.ewallet-section-title {
+  font-size: 1.0625rem;
+  color: var(--text-color);
+  line-height: 1.3;
+}
+
+/* --- Section card border-left accents ---
+   Cards get background: var(--bkg-card-color) globally (border: none globally).
+   These classes add the left-edge accent only.
+   border-radius forced to 0 — stays flat per global style. */
+.ewallet-section {
+  border-radius: 0 !important;
+}
+
+.ewallet-section--teal {
+  border-left: 4px solid var(--btn-green-color);
+}
+
+.ewallet-section--blue {
+  border-left: 4px solid var(--btn-pill-color);
+}
+
+.ewallet-section--amber {
+  border-left: 4px solid var(--btn-amber-color);
+}
+
+/* --- Step lists --- */
+.ewallet-steps {
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  padding-left: 1.25rem;
+  color: var(--text-color);
+}
+
+.ewallet-steps li {
+  margin-bottom: 10px;
+}
+
+.ewallet-steps li:last-child {
+  margin-bottom: 0;
+}
+
+/* --- Retailer list --- */
+.ewallet-retailer-list {
+  line-height: 1.5;
+}
+
+/* --- Primary dial button (teal CTA) ---
+   var(--btn-bg-color) resolves to #127672 when body.driver is set.
+   Contrast: white (#fff) on #127672 = 4.79:1 — WCAG AA for normal text. ✓
+   Global .btn already sets: font-size 1.1rem, font-weight 300, border-radius 0,
+   border: none, padding 15px. This rule adds colour and min-height only. */
+.ewallet-dial-btn {
+  background-color: var(--btn-bg-color);
+  color: #ffffff;
+  font-weight: 700;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  letter-spacing: 0.01em;
+  transition: filter 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+              color   0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.ewallet-dial-btn:hover,
+.ewallet-dial-btn:focus {
+  filter: brightness(0.9);
+  color: #ffffff;
+  text-decoration: none;
+}
+
+/* --- Help / call buttons (outline style) ---
+   Global .btn clears border; restore it here for the outline variant. */
+.ewallet-call-btn {
+  background-color: transparent;
+  color: var(--text-color);
+  border: 1px solid var(--text-color) !important;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  transition: background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+              color            0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.ewallet-call-btn:hover,
+.ewallet-call-btn:focus {
+  background-color: var(--bkg-card-color);
+  color: var(--text-color);
+  text-decoration: none;
+}
+
+/* --- Disclaimer block ---
+   Follows the iz-notice pattern but uses muted colour. */
+.ewallet-disclaimer {
+  border-left: 3px solid var(--btn-muted-color);
+  background-color: transparent;
+  color: var(--text-color);
+  opacity: 0.75;
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+
+/* --- FNB guide links — non-colour underline cue (EWALLET-HELP-02 reviewer NOTE-02) ---
+   Scoped to this component only; global link styles are not affected.
+   Ensures the link is distinguishable from surrounding text without relying on colour alone.
+   tel: anchors styled as .btn are not matched by this selector. */
+a[href^="https://www.fnb.co.za"] {
+  text-decoration: underline;
+}
+
+/* --- Reduced motion --- */
+@media (prefers-reduced-motion: reduce) {
+  .ewallet-dial-btn,
+  .ewallet-call-btn {
+    transition: none;
+  }
+}
