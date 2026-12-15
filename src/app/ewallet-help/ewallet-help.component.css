@@ -123,6 +123,14 @@
   line-height: 1.6;
 }
 
+/* --- FNB guide links — non-colour underline cue (EWALLET-HELP-02 reviewer NOTE-02) ---
+   Scoped to this component only; global link styles are not affected.
+   Ensures the link is distinguishable from surrounding text without relying on colour alone.
+   tel: anchors styled as .btn are not matched by this selector. */
+a[href^="https://www.fnb.co.za"] {
+  text-decoration: underline;
+}
+
 /* --- Reduced motion --- */
 @media (prefers-reduced-motion: reduce) {
   .ewallet-dial-btn,

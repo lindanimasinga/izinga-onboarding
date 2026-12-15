@@ -15,8 +15,19 @@
 - [CHANGED] `/ewallet-help` — added FNB guide reference in the "Need help?" section: "For current FNB eWallet charges and limits, visit FNB's eWallet page." linking to `https://www.fnb.co.za/ways-to-bank/ewallet.html` with `target="_blank" rel="noopener noreferrer"`.
 - [CHANGED] `/ewallet-help` — updated payout destination wording from "registered mobile number" / "registered cellphone number" to "the FNB eWallet number saved in your iZinga profile" — aligns with 1.32.0 eWallet number entry change.
 - [CHANGED] `/ewallet-help` — disclaimer updated: removed fee-verification attribution ("verified against FNB's eWallet Pricing Guide, effective 1 July 2026 – 30 June 2027"); replaced with neutral statement "Withdrawal charges and limits are set by FNB and may change" with link to FNB's eWallet page.
-- [TESTS] Removed two spec blocks that tested removed elements (`AC-DS-08: fee wording`, `AC-DS-16: FREE badge`). Added four new tests for `EWALLET-HELP-02`: no R12/free/fee text, FNB link href/target/rel, and destination wording.
+- [TESTS] Removed two spec blocks that tested removed elements (`AC-DS-08: fee wording`, `AC-DS-16: FREE badge`). Added five new tests for `EWALLET-HELP-02`: no R12/free/fee text, FNB link href/target/rel, and destination wording.
 - [CHANGED] CSS: removed `.ewallet-cost-note` and `.ewallet-free-badge` rule blocks (elements removed from template).
+
+### EWALLET-HELP-02 round 2 — Phone number, limits, PIN, and URL correction
+
+Legal review RC-01 (blocking) + RC-02 (recommended, resolved) + Lindani CEO decision on limits 2026-12-15.
+
+- [FIXED] **RC-01 — Phone number:** Replaced incorrect FNB helpline 087 392 5538 (unverified) with confirmed FNB eWallet Call Centre **087 575 9405** (source: live FNB send-money page). Hours corrected from "Monday – Saturday" to "Monday – Sunday, 08:00 – 19:00". Removed unverified "call or WhatsApp" label — FNB's page lists this as a call centre only.
+- [CHANGED] **Limits (CEO decision):** Removed the R3,000 daily withdrawal line and the R14,000 balance line. R14,000 applies to eWallet eXtra only; standard FNB eWallet cap is R5,000 — stating R14,000 risks misleading standard eWallet holders. Replaced both with one line: "Daily withdrawal and balance limits are set by FNB — see FNB's eWallet page for the current limits." (links to FNB send-money URL).
+- [CHANGED] **PIN validity:** Removed "16 hours" claim (not stated on FNB's live page). New wording: "Your PIN is only valid for a limited time — FNB's SMS will tell you how long. If it expires, dial *130*277# again to get a new one."
+- [CHANGED] **FNB URL:** Updated all three FNB links from `https://www.fnb.co.za/ways-to-bank/ewallet.html` (now redirects) to the final URL `https://www.fnb.co.za/send-money/index.html`. Redirect dependency removed.
+- [IMPROVED] **Link visibility (reviewer NOTE-02):** Added scoped CSS rule `a[href^="https://www.fnb.co.za"] { text-decoration: underline; }` to `ewallet-help.component.css`. Provides non-colour visual cue for FNB links without affecting global styles or `.btn`-styled anchors.
+- [TESTS] Updated `AC-DS-05` to assert `tel:0875759405` present and `tel:0873925538` absent. Updated three `EWALLET-HELP-02: FNB guide link` tests to use send-money URL. Added seven new tests: help number present/absent, no R14,000/R3,000/"16 hours", no old URL, ≥2 send-money links (1017 → 1024).
 
 ---
 
