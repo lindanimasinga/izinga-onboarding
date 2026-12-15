@@ -112,32 +112,6 @@
   text-decoration: none;
 }
 
-/* --- Cost note (ATM section) --- */
-.ewallet-cost-note {
-  font-size: 0.875rem;
-  color: var(--text-color);
-  opacity: 0.8;
-  line-height: 1.5;
-}
-
-/* --- "FREE" badge (Section 1 top-right) ---
-   color: #212121 on var(--btn-green-color) = #00A9A1 ≈ 5.7:1 — WCAG AA ✓
-   White text on #00A9A1 ≈ 2.8:1 — FAIL. Always dark text on this badge. */
-.ewallet-free-badge {
-  display: inline-block;
-  background-color: var(--btn-green-color);
-  color: #212121;
-  font-size: 0.65rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  padding: 3px 7px;
-  border-radius: 2px;
-  flex-shrink: 0;
-  line-height: 1.4;
-  white-space: nowrap;
-}
-
 /* --- Disclaimer block ---
    Follows the iz-notice pattern but uses muted colour. */
 .ewallet-disclaimer {

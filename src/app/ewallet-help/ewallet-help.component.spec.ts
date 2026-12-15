@@ -109,29 +109,37 @@ describe('EwalletHelpComponent', () => {
     });
   });
 
-  describe('AC-DS-08: fee wording', () => {
-    it('ATM cost note is rendered from component constant (single swap point)', () => {
+  describe('EWALLET-HELP-02: no fee or cost wording', () => {
+    it('page contains no R12, free, or fee text', () => {
       const compiled = fixture.nativeElement as HTMLElement;
-      const costNote = compiled.querySelector('.ewallet-cost-note');
-      expect(costNote).toBeTruthy();
-      // ATM fee wording is in EwalletHelpComponent.atmCostNote — verify it renders
-      expect(costNote!.textContent!.trim()).toBe(component.atmCostNote);
-    });
-
-    it('shop-till section says withdrawing is free', () => {
-      const compiled = fixture.nativeElement as HTMLElement;
-      const notice = compiled.querySelector('.iz-notice--success');
-      expect(notice).toBeTruthy();
-      expect(notice!.textContent).toContain('free');
+      expect(compiled.innerHTML).not.toMatch(/R12|free|fee/i);
     });
   });
 
-  describe('AC-DS-16: FREE badge uses dark text', () => {
-    it('FREE badge exists in Section 1', () => {
+  describe('EWALLET-HELP-02: FNB guide link', () => {
+    it('FNB eWallet link exists with correct href', () => {
       const compiled = fixture.nativeElement as HTMLElement;
-      const badge = compiled.querySelector('.ewallet-free-badge');
-      expect(badge).toBeTruthy();
-      expect(badge!.textContent!.trim()).toBe('FREE');
+      const link = compiled.querySelector<HTMLAnchorElement>('a[href="https://www.fnb.co.za/ways-to-bank/ewallet.html"]');
+      expect(link).toBeTruthy();
+    });
+
+    it('FNB eWallet link has target="_blank"', () => {
+      const compiled = fixture.nativeElement as HTMLElement;
+      const link = compiled.querySelector<HTMLAnchorElement>('a[href="https://www.fnb.co.za/ways-to-bank/ewallet.html"]');
+      expect(link!.getAttribute('target')).toBe('_blank');
+    });
+
+    it('FNB eWallet link has rel="noopener noreferrer"', () => {
+      const compiled = fixture.nativeElement as HTMLElement;
+      const link = compiled.querySelector<HTMLAnchorElement>('a[href="https://www.fnb.co.za/ways-to-bank/ewallet.html"]');
+      expect(link!.getAttribute('rel')).toBe('noopener noreferrer');
+    });
+  });
+
+  describe('EWALLET-HELP-02: payout destination wording', () => {
+    it('page contains FNB eWallet number saved wording', () => {
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.textContent).toContain('FNB eWallet number saved in your iZinga profile');
     });
   });
 

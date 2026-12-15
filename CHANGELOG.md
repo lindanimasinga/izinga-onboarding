@@ -1,5 +1,25 @@
 # Changelog
 
+## [Unreleased]
+
+### EWALLET-HELP-01 Scope 3 — Public /ewallet-help page and withdrawal links (ac92c47, ce7adc3)
+
+- [FEATURE] New public route `/ewallet-help` with `EwalletHelpComponent` — no auth guard, accessible signed-out (OA-04). Page has four sections: shop till, FNB ATM, PIN & Limits, and Need help? with dial and call buttons.
+- [FEATURE] "How to withdraw your eWallet payout →" link added to `payout-details.component.html` (unconditional).
+- [IMPROVED] `user-update.component.html` eWallet section: inaccurate "can be Withdrawn on any FNB ATM" label replaced with payout description and routerLink to `/ewallet-help`.
+- [TESTS] 27 new unit tests across `ewallet-help.component.spec.ts`, `user-update.component.spec.ts`, and `payout-details.component.spec.ts` covering AC-DS-01..AC-DS-23 and code review fixes FIX-01/FIX-02.
+
+### EWALLET-HELP-02 — Remove fee wording; add FNB guide reference (this branch)
+
+- [CHANGED] `/ewallet-help` — removed all fee and cost statements: `atmCostNote` constant (and its comment) deleted from `EwalletHelpComponent`; "FREE" badge removed from Section 1; "Withdrawing at a shop till is free." notice removed; ATM cost-note `<p>` and its comment removed. Per CEO decision 2026-12-15 — do not state fee amounts; direct users to FNB's own page.
+- [CHANGED] `/ewallet-help` — added FNB guide reference in the "Need help?" section: "For current FNB eWallet charges and limits, visit FNB's eWallet page." linking to `https://www.fnb.co.za/ways-to-bank/ewallet.html` with `target="_blank" rel="noopener noreferrer"`.
+- [CHANGED] `/ewallet-help` — updated payout destination wording from "registered mobile number" / "registered cellphone number" to "the FNB eWallet number saved in your iZinga profile" — aligns with 1.32.0 eWallet number entry change.
+- [CHANGED] `/ewallet-help` — disclaimer updated: removed fee-verification attribution ("verified against FNB's eWallet Pricing Guide, effective 1 July 2026 – 30 June 2027"); replaced with neutral statement "Withdrawal charges and limits are set by FNB and may change" with link to FNB's eWallet page.
+- [TESTS] Removed two spec blocks that tested removed elements (`AC-DS-08: fee wording`, `AC-DS-16: FREE badge`). Added four new tests for `EWALLET-HELP-02`: no R12/free/fee text, FNB link href/target/rel, and destination wording.
+- [CHANGED] CSS: removed `.ewallet-cost-note` and `.ewallet-free-badge` rule blocks (elements removed from template).
+
+---
+
 ## [1.32.0] — 2026-12-14
 
 **Release type:** Minor Feature Release (P0 — eWallet payout reliability + email-optional BLOCKER fix)
