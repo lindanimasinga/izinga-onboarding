@@ -1,6 +1,26 @@
 # Changelog
 
-## [Unreleased]
+## [1.33.0] — 2026-12-15
+
+**Release type:** Minor Feature Release. EWALLET-HELP-01 Scope 3 (the public `/ewallet-help` page) and EWALLET-HELP-02 (copy corrections).
+
+**Release gates:**
+- Code Review PASS: Scope 3 (ac92c47, ce7adc3), then EWALLET-HELP-02 rounds 1 and 2 (f55ea48, 51d14a2).
+- Legal review EWALLET-HELP-02: APPROVED WITH CHANGES, with RC-01 and RC-02 applied. The FNB help number 087 575 9405 and the R5,000 balance were verified on FNB's live page.
+- Lindani's decisions on 2026-12-15:
+  - no fees mentioned; refer to FNB's guide;
+  - limits deferred to FNB.
+- Testing:
+  - full unit suite 1024/1024;
+  - dev and prod builds clean;
+  - light and dark rendered at 375 and 1280 px.
+- Release approved by Lindani Masinga on 2026-12-15.
+
+**Deployment sequence:** izinga-onboarding web deploy (Firebase Hosting, onboarding target). ijudi-api 1.25.0 is already live; its `driver_payout_completed_ewallet` "Read More" button links to this page.
+
+**Rollback:** `firebase hosting:rollback` to 1.32.0. This removes `/ewallet-help`, so the WhatsApp "Read More" link would break. Avoid rolling back while eWallet payout results are being submitted.
+
+**Known follow-up (not gating):** the disclaimer's `opacity: 0.75` reduces the FNB link contrast inside it to about 3.9:1. This dates from Scope 3 and is reviewer NOTE-01.
 
 ### EWALLET-HELP-01 Scope 3 — Public /ewallet-help page and withdrawal links (ac92c47, ce7adc3)
 
