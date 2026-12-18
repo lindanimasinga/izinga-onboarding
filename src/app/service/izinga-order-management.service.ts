@@ -400,22 +400,27 @@ export class IzingaOrderManagementService {
     );
   }
 
+  // SEC-PII-01: GET /user/** is now auth-gated in ijudi-api.  Every caller already
+  // runs after Firebase OTP sign-in, so getFirebaseIdToken() will always have a user.
+  // Pattern follows BREACH-2026-002 — identical to updateCustomer() / deleteUser() above.
   getCustomerByPhoneNumber(mobileNumber: string): Observable<UserProfile> {
-    return this.http
-        .get<UserProfile>(`${environment.izingaUrl}/user/${mobileNumber}`, {headers: this.headers})
-        .pipe(
-          catchError((error: HttpErrorResponse) => {
-            return throwError(error)
-          }))
+    return this.firebaseService.getFirebaseIdToken().pipe(
+      switchMap(token => {
+        const headers = new HttpHeaders({ ...this.headers, 'Authorization': `Bearer ${token}` });
+        return this.http.get<UserProfile>(`${environment.izingaUrl}/user/${mobileNumber}`, { headers });
+      }),
+      catchError((error: HttpErrorResponse) => throwError(error))
+    );
   }
 
   getCustomerById(customerId: string): Observable<UserProfile> {
-    return this.http
-        .get<UserProfile>(`${environment.izingaUrl}/user/${customerId}`, {headers: this.headers})
-        .pipe(
-          catchError((error: HttpErrorResponse) => {
-            return throwError(error)
-          }))
+    return this.firebaseService.getFirebaseIdToken().pipe(
+      switchMap(token => {
+        const headers = new HttpHeaders({ ...this.headers, 'Authorization': `Bearer ${token}` });
+        return this.http.get<UserProfile>(`${environment.izingaUrl}/user/${customerId}`, { headers });
+      }),
+      catchError((error: HttpErrorResponse) => throwError(error))
+    );
   }
 
   getUserConfig(): Observable<Array<UserConfig>> {

@@ -401,4 +401,60 @@ describe('IzingaOrderManagementService', () => {
       req.flush('Code already linked', { status: 400, statusText: 'Bad Request' });
     });
   });
+
+  // SEC-PII-01: getCustomerByPhoneNumber() now requires Firebase JWT — full coverage below.
+  describe('getCustomerByPhoneNumber()', () => {
+    const mobileNumber = '0821234567';
+
+    it('Test case 1: sends GET to /user/{mobileNumber} with Authorization Bearer header', () => {
+      service.getCustomerByPhoneNumber(mobileNumber).subscribe();
+
+      const req = httpTestingController.expectOne(`${environment.izingaUrl}/user/${mobileNumber}`);
+
+      expect(req.request.method).toBe('GET');
+      expect(req.request.headers.get('Authorization')).toBe('Bearer fake-firebase-token');
+
+      req.flush({ id: 'user-001', mobileNumber });
+    });
+
+    it('Test case 2: propagates getFirebaseIdToken() error to the caller without making an HTTP request', (done) => {
+      spyOn(firebaseServiceStub, 'getFirebaseIdToken').and.returnValue(throwError(() => new Error('auth/no-user')));
+
+      service.getCustomerByPhoneNumber(mobileNumber).subscribe({
+        next: () => fail('expected an error, not a success response'),
+        error: (err: Error) => {
+          expect(err.message).toBe('auth/no-user');
+          done();
+        }
+      });
+    });
+  });
+
+  // SEC-PII-01: getCustomerById() now requires Firebase JWT — full coverage below.
+  describe('getCustomerById()', () => {
+    const customerId = 'user-004';
+
+    it('Test case 1: sends GET to /user/{customerId} with Authorization Bearer header', () => {
+      service.getCustomerById(customerId).subscribe();
+
+      const req = httpTestingController.expectOne(`${environment.izingaUrl}/user/${customerId}`);
+
+      expect(req.request.method).toBe('GET');
+      expect(req.request.headers.get('Authorization')).toBe('Bearer fake-firebase-token');
+
+      req.flush({ id: customerId, mobileNumber: '0821234567' });
+    });
+
+    it('Test case 2: propagates getFirebaseIdToken() error to the caller without making an HTTP request', (done) => {
+      spyOn(firebaseServiceStub, 'getFirebaseIdToken').and.returnValue(throwError(() => new Error('auth/no-user')));
+
+      service.getCustomerById(customerId).subscribe({
+        next: () => fail('expected an error, not a success response'),
+        error: (err: Error) => {
+          expect(err.message).toBe('auth/no-user');
+          done();
+        }
+      });
+    });
+  });
 });
