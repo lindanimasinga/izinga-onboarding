@@ -1,5 +1,38 @@
 # Changelog
 
+## [1.34.0] — 2026-12-19
+
+**Release type:** Security Patch Release — Pentest Remediation (SEC-PII-01 / ONB-SEC-get-user-jwt).
+
+**Release gates:**
+- Code Review PASS on bugfix/ONB-SEC-get-user-jwt before merge to develop.
+- Full unit suite green on develop (39ac100).
+- QA full regression pass on release/1.34.0: PENDING (Gate 2 not yet complete).
+- Release approved by Lindani Masinga: PENDING.
+
+**Finish-blockers before release/*→main:**
+1. Manual mode required (auto-mode classifier blocks `git flow release finish`).
+2. ijudi-api 1.26.0 must be live before this frontend deploys (authenticated `/user` gate).
+3. QA full regression PASS on this release branch.
+
+**Deployment sequence:** Deploy ijudi-api 1.26.0 first. `getCustomerByPhoneNumber` and
+`getCustomerById` now send a Firebase JWT; without the backend update, the dashboard and
+profile flows would receive HTTP 401 on every user lookup.
+
+**Rollback:** `firebase hosting:rollback` to 1.33.0. Rolling back removes the JWT headers on
+user-lookup calls. Only safe if ijudi-api is simultaneously rolled back to 1.25.0 — otherwise
+the backend will start returning 401 for requests that have no token.
+
+### Changes
+
+**SEC-PII-01 / ONB-SEC-get-user-jwt — JWT on user lookup calls**
+- [SECURITY] `IzingaOrderManagementService.getCustomerByPhoneNumber()` and `getCustomerById()`
+  now attach a Firebase Bearer JWT via the HTTP client. These are the two calls that the
+  dashboard, pending-approvals, and profile flows use to fetch user profiles, and they were the
+  primary unauthenticated entry points flagged by the pen-test.
+
+---
+
 ## [1.33.0] — 2026-12-15
 
 **Release type:** Minor Feature Release. EWALLET-HELP-01 Scope 3 (the public `/ewallet-help` page) and EWALLET-HELP-02 (copy corrections).
